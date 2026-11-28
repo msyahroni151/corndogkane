@@ -79,6 +79,8 @@ export async function GET(request: Request) {
     value.qris += row.qris;
     value.online += row.gofood + row.grabfood + row.shopeefood;
     value.cash += operationalCash(row);
+    value.cashReceived = (value.cashReceived ?? 0) + (row.cashReceived ?? 0);
+    value.cashReceivedDays = (value.cashReceivedDays ?? 0) + (row.cashReceived !== null ? 1 : 0);
     value.expense = (value.expense || 0) + (row.expenseAmount ?? 0);
     value.count += row._count.sales;
     value.countKnown =

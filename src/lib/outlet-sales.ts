@@ -10,6 +10,8 @@ export type OutletSales = {
   total: number;
   count: number;
   cash: number;
+  cashReceived?: number;
+  cashReceivedDays?: number;
   qris: number;
   online: number;
   expense?: number;

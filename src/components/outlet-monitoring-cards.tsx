@@ -201,9 +201,12 @@ export function OutletMonitoringCards({
         qris: sum.qris + (value?.qris || 0),
         expense: sum.expense + (value?.expense || 0),
         online: sum.online + (value?.online || 0),
+        cashReceived: sum.cashReceived + (value?.cashReceived ?? 0),
+        cashReceivedDays: sum.cashReceivedDays + (value?.cashReceivedDays ?? 0),
+        days: sum.days + (value?.days ?? 0),
       };
     },
-    { total: 0, qris: 0, online: 0, expense: 0 },
+    { total: 0, qris: 0, online: 0, expense: 0, cashReceived: 0, cashReceivedDays: 0, days: 0 },
   );
   const sourceHint =
     hasReports && reportingCount < visible.length
@@ -360,7 +363,13 @@ export function OutletMonitoringCards({
           ["QRIS", hasReports ? rupiah(total.qris) : "—", sourceHint],
           ["ONLINE FOOD", hasReports ? rupiah(total.online) : "—", sourceHint],
           ["PENGELUARAN", hasReports ? rupiah(total.expense) : "—", sourceHint],
-          ["OUTLET AKTIF", String(visible.length), "Sesuai filter yang dipilih"],
+          [
+            "TOTAL REAL CASH",
+            total.cashReceivedDays > 0 ? rupiah(total.cashReceived) : "—",
+            total.days > 0
+              ? `REAL terisi ${total.cashReceivedDays} dari ${total.days} rekap`
+              : "Belum ada setoran REAL yang diisi",
+          ],
         ].map(([label, value, hint]) => (
           <section className="monitor-stat" key={label}>
             <h2>{label}</h2>
