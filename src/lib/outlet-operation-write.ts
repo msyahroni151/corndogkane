@@ -1,3 +1,4 @@
+import { canReviseAutomaticSettlement } from "@/lib/settlements";
 import { refreshDailySales, salesAmounts } from "@/lib/daily-sales";
 import { Prisma } from "@/generated/prisma/client";
 import { outletBonus, outletBonusRate } from "@/lib/outlet-bonus";
@@ -247,9 +248,10 @@ export async function saveOutletOperation(
     if (existing) {
       const approved = await tx.settlementReview.findFirst({
         where: { operationId: existing.id, status: "APPROVED" },
+        include: { deductions: true, manualPayments: true },
       });
       if (
-        approved &&
+        approved && !canReviseAutomaticSettlement(approved) &&
         (approved.employeeId !== crewId ||
           approved.expectedCash !== operationalCash(data) ||
           approved.receivedCash !== data.cashReceived)

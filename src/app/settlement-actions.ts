@@ -4,7 +4,36 @@ import { getPrisma } from "@/lib/db";
 import { operationalCash } from "@/lib/outlet-operations";
 import { revalidatePath } from "next/cache";
 import type { FormState } from "@/lib/form-state";
+import { settlementLeft, SETTLEMENT_PENDING_START } from "@/lib/settlements";
+import { parseCivilDate, todayWib } from "@/lib/placements";
 class SettlementError extends Error {}
+export async function paySettlement(_: FormState, form: FormData): Promise<FormState> {
+  await requireAccess("selisih-setor", "edit");
+  const actor = await requireAccess("selisih-setor");
+  const reviewId = String(form.get("reviewId") || ""), version = String(form.get("version") || ""), postingKey = String(form.get("postingKey") || ""), notes = String(form.get("notes") || "").trim(), raw = String(form.get("amount") || "");
+  let date: Date;
+  try { date = parseCivilDate(String(form.get("date") || "")); } catch { return { error: "Isi tanggal pembayaran yang valid." }; }
+  const amount = Number(raw);
+  if (!/^[0-9a-f-]{36}$/i.test(postingKey) || !reviewId || !/^\d+$/.test(raw) || !Number.isSafeInteger(amount) || amount <= 0 || amount > 1000000000 || !notes || notes.length > 500 || date > parseCivilDate(todayWib())) return { error: "Isi pembayaran rupiah bulat, tanggal sampai hari ini, dan keterangan (maksimal 500 karakter)." };
+  try {
+    await getPrisma().$transaction(async tx => {
+      const candidate = await tx.settlementReview.findUnique({ where: { id: reviewId } });
+      if (!candidate) throw new SettlementError("Selisih tidak ditemukan.");
+      await tx.$executeRaw`SELECT id FROM employees WHERE id=${candidate.employeeId} FOR UPDATE`;
+      const existing = await tx.manualSettlementPayment.findUnique({ where: { postingKey } });
+      if (existing) {
+        if (existing.reviewId !== reviewId || existing.amount !== amount || +existing.date !== +date || existing.notes !== notes || existing.createdById !== actor.id) throw new SettlementError("Kunci pembayaran sudah digunakan untuk data berbeda.");
+        return;
+      }
+      const review = await tx.settlementReview.findUnique({ where: { id: reviewId }, include: { deductions: true, manualPayments: true } });
+      if (!review || review.status !== "APPROVED" || review.date < SETTLEMENT_PENDING_START || review.sourceVersion !== version) throw new SettlementError("Data selisih berubah. Muat ulang rincian sebelum mencatat pembayaran.");
+      if (date < review.date || amount > settlementLeft(review)) throw new SettlementError("Pembayaran melebihi sisa selisih atau tanggalnya sebelum rekap.");
+      await tx.manualSettlementPayment.create({ data: { postingKey, reviewId, amount, date, notes, createdById: actor.id } });
+    });
+  } catch (e) { return { error: e instanceof SettlementError ? e.message : "Pembayaran belum tersimpan. Coba kembali." }; }
+  for (const route of ["/selisih-setor", "/rekap-saldo", "/payroll"]) revalidatePath(route);
+  return { success: "Pembayaran dicatat. Sisa selisih dan potongan payroll diperbarui." };
+}
 export async function decideSettlement(_: FormState, form: FormData): Promise<FormState> {
   await requireAccess("selisih-setor", "approve");
   const user = await requireAccess("selisih-setor");
@@ -31,6 +60,7 @@ export async function decideSettlement(_: FormState, form: FormData): Promise<Fo
         throw new SettlementError(
           "Rekap sudah berubah. Muat ulang dan periksa angka terbaru sebelum diproses.",
         );
+      if (row.date < SETTLEMENT_PENDING_START) throw new SettlementError("Selisih sebelum 16 November 2026 tidak termasuk rekap saldo ini.");
       if (row.cashReceived == null)
         throw new SettlementError(
           "REAL belum diisi. Catat setoran diterima di Monitoring Outlet terlebih dahulu.",

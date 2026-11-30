@@ -4,12 +4,13 @@ import { allocateBusinessId } from "@/lib/business-id";
 import { createHash } from "node:crypto";
 import { requireAccess } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
-import { displayDate, isBackupEmployee, parseCivilDate } from "@/lib/placements";
+import { displayDate, isBackupEmployee, parseCivilDate, todayWib } from "@/lib/placements";
+import { outstandingLoans, loanPaymentDate } from "@/lib/loan-balances";
 import { isWarehouse, timeLabel } from "@/lib/schedules";
 import { hasAction } from "@/lib/permission-actions";
 import { attendanceSummary } from "@/lib/attendance";
 import { payrollLines } from "@/lib/payroll";
-import { settlementLeft, validateSettlementPayments } from "@/lib/settlements";
+import { settlementLeft, validateSettlementPayments, SETTLEMENT_PENDING_START } from "@/lib/settlements";
 import { validateLedger } from "@/lib/money";
 import { revalidatePath } from "next/cache";
 import type { FormState } from "@/lib/form-state";
@@ -33,6 +34,8 @@ export type PayrollFormState = FormState & {
     bonus: number;
     late: number;
     settlement: number;
+    settlementRows: { id: string; employeeId: string; date: string; outlet: string; amount: number; left: number; version: string }[];
+    canEditSettlement: boolean;
     backupEligible: boolean;
     backup: number;
     standby: number;
@@ -90,8 +93,8 @@ async function sources(
       orderBy: { id: "asc" },
     }),
     tx.settlementReview.findMany({
-      where: { employeeId, status: "APPROVED" },
-      include: { deductions: { orderBy: { id: "asc" } } },
+      where: { employeeId, status: "APPROVED", date: { gte: SETTLEMENT_PENDING_START } },
+      include: { deductions: { orderBy: { id: "asc" } }, manualPayments: { orderBy: { id: "asc" } } },
       orderBy: { id: "asc" },
     }),
   ]);
@@ -205,21 +208,7 @@ export async function createPayroll(
         const source = await sources(tx, employeeId, startDate, endDate);
         if (!source.days.length)
           invalid("Belum ada jadwal dalam periode ini. Isi jadwal dan absensi terlebih dahulu.");
-        const repaymentByLoan = new Map<string, number>();
-        for (const entry of source.ledger)
-          if (entry.kind === "REPAYMENT" && entry.sourceId)
-            repaymentByLoan.set(
-              entry.sourceId,
-              (repaymentByLoan.get(entry.sourceId) ?? 0) + entry.amount,
-            );
-        const loans = source.ledger
-          .filter((entry) => entry.kind === "LOAN" && entry.date <= endDate)
-          .map((entry) => ({
-            id: entry.id,
-            left: entry.amount - (repaymentByLoan.get(entry.id) ?? 0),
-          }))
-          .filter((loan) => loan.left > 0)
-          .map((loan) => ({ ...loan, amount: requestedLoans.get(loan.id) ?? loan.left }));
+        const loans = outstandingLoans(source.ledger).map(loan => ({ ...loan, amount: requestedLoans.get(loan.id) ?? loan.left }));
         for (const id of requestedLoans.keys()) {
           if (!loans.some((loan) => loan.id === id))
             invalid("Pilih kasbon yang disetujui milik karyawan ini.");
@@ -250,7 +239,7 @@ export async function createPayroll(
           sourceId,
           amount: n,
           kind: "REPAYMENT",
-          date: endDate,
+          date: loanPaymentDate(source.ledger.find(e => e.id === sourceId)!.date, parseCivilDate(todayWib())),
         }));
         if (bonusPaid)
           candidates.push({
@@ -308,6 +297,8 @@ export async function createPayroll(
             bonus: bonusPaid,
             late: lateDeduction,
             settlement: settlementDeduction,
+            settlementRows: source.settlements.filter(r => r.date <= endDate && settlementLeft(r) > 0).map(r => ({ id: r.id, employeeId: r.employeeId, date: displayDate(r.date), outlet: r.outletName, amount: r.amount, left: settlementLeft(r), version: r.sourceVersion })),
+            canEditSettlement: hasAction(user, "selisih-setor", "edit"),
             backupEligible,
             backup: backupPay,
             standby: standbyPay,
@@ -444,7 +435,7 @@ export async function decidePayroll(_: FormState, form: FormData): Promise<FormS
             sourceId,
             amount,
             kind: "REPAYMENT" as "REPAYMENT" | "BONUS_WITHDRAWAL",
-            date: row.endDate,
+            date: loanPaymentDate(source.ledger.find(e => e.id === sourceId)!.date, parseCivilDate(todayWib())),
           }));
           if (row.bonusPaid)
             postings.push({

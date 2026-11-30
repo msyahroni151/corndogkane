@@ -45,9 +45,7 @@ export async function BonusPage({ searchParams }: { searchParams: Promise<BonusQ
   const balances = bonusBalances(employees, entries, today);
   const eligible = balances
     .filter((employee) => employee.left > 0)
-    .map(({ id, fullName, employeeCode, active, left }) => ({
-      id, fullName, employeeCode, active, left,
-    }));
+    .map(({ id, employeeCode, active, left }) => ({ id, employeeCode, active, left }));
   const totals = balances.reduce(
     (s, e) => ({ earned: s.earned + e.earned, taken: s.taken + e.taken, left: s.left + e.left }),
     { earned: 0, taken: 0, left: 0 },

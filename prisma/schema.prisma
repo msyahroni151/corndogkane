@@ -51,6 +51,7 @@ model Employee {
 }
 
 model User {
+  manualSettlementPayments ManualSettlementPayment[]
   mfaCredential MfaCredential?
   mfaChallenges MfaChallenge[]
   acknowledgedAlerts SecurityAlert[]
@@ -166,6 +167,7 @@ model Outlet {
   fixedAssets FixedAsset[]
   operations OutletOperation[]
   nameCode       String?     @db.VarChar(40)
+  ownershipType  String?     @db.VarChar(16)
   closed         Boolean     @default(false)
   dailyRate      Int?
   operatingHours Json?
@@ -460,6 +462,8 @@ model OutletOperation {
 }
 
 model SettlementReview {
+  automatic Boolean @default(false)
+  manualPayments ManualSettlementPayment[]
   id String @id @default(cuid())
   operationId String
   operation OutletOperation @relation(fields: [operationId], references: [id], onDelete: Restrict)
@@ -493,6 +497,21 @@ model SettlementDeduction {
   @@unique([payrollId, reviewId])
   @@index([reviewId])
   @@map("settlement_deductions")
+}
+
+model ManualSettlementPayment {
+  id String @id @default(cuid())
+  postingKey String @unique @db.VarChar(36)
+  reviewId String
+  review SettlementReview @relation(fields: [reviewId], references: [id], onDelete: Restrict)
+  amount Int
+  date DateTime @db.Date
+  notes String @db.VarChar(500)
+  createdById String
+  createdBy User @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  @@index([reviewId])
+  @@map("manual_settlement_payments")
 }
 
 model FinancialAccount {

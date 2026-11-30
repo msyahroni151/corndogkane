@@ -51,41 +51,45 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
         </div>
       </aside>
       <div className="min-w-0">
-        <header className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b border-[#e5ece8] bg-white px-5 py-4 lg:px-8">
-          <SidebarToggle />
-          <WorkspaceHeading userName={user.name} />
-          <div className="ml-auto flex shrink-0 items-center gap-3 sm:gap-5">
-            <span className="hidden items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-[10px] font-semibold text-emerald-700 sm:flex">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-              {process.env.HRIS_DEMO_MODE === "1"
-                ? "Demo"
-                : process.env.HRIS_LOCAL_MODE === "1" || process.env.NODE_ENV === "development"
-                  ? "Lokal"
-                  : "Online"}
-            </span>
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e8f0e9] text-xs font-bold text-[#335c48]">
-                {user.name.slice(0, 2).toUpperCase()}
+        <div className="sticky top-0 z-30 bg-background">
+          <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e5ece8] bg-white px-5 py-4 lg:px-8">
+            <SidebarToggle />
+            <WorkspaceHeading userName={user.name} />
+            <div className="ml-auto flex shrink-0 items-center gap-3 sm:gap-5">
+              <span className="hidden items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3 py-1.5 text-[10px] font-semibold text-emerald-700 sm:flex">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                {process.env.HRIS_DEMO_MODE === "1"
+                  ? "Demo"
+                  : process.env.HRIS_LOCAL_MODE === "1" || process.env.NODE_ENV === "development"
+                    ? "Lokal"
+                    : "Online"}
               </span>
-              <div className="hidden sm:block">
-                <p className="text-xs font-semibold">{user.name}</p>
-                <p className="mt-0.5 text-[10px] text-slate-400">{user.roleName}</p>
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e8f0e9] text-xs font-bold text-[#335c48]">
+                  {user.name.slice(0, 2).toUpperCase()}
+                </span>
+                <div className="hidden sm:block">
+                  <p className="text-xs font-semibold">{user.name}</p>
+                  <p className="mt-0.5 text-[10px] text-slate-400">{user.roleName}</p>
+                </div>
               </div>
+              <Link href="/keamanan" className="button-secondary">
+                Keamanan
+                {alertCount > 0 && (
+                  <span className="ml-1 rounded-full bg-red-600 px-2 text-white">{alertCount}</span>
+                )}
+              </Link>
+              <form action={logout}>
+                <button className="button-secondary">Keluar</button>
+              </form>
             </div>
-            <Link href="/keamanan" className="button-secondary">
-              Keamanan
-              {alertCount > 0 && (
-                <span className="ml-1 rounded-full bg-red-600 px-2 text-white">{alertCount}</span>
-              )}
-            </Link>
-            <form action={logout}>
-              <button className="button-secondary">Keluar</button>
-            </form>
-          </div>
-        </header>
+          </header>
+          <SectionNavigation section="payroll" permissions={user.permissions} />
+        </div>
         <main className="mx-auto max-w-[1600px] p-5 sm:p-7 lg:p-8">
           <DemoNotice />
           <SectionNavigation
+            section="people"
             permissions={user.permissions}
             dateLabel={new Intl.DateTimeFormat("id-ID", {
               day: "numeric",

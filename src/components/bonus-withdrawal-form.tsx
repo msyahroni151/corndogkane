@@ -10,7 +10,6 @@ export function BonusWithdrawalForm({
 }: {
   employees: {
     id: string;
-    fullName: string;
     employeeCode: string | null;
     active: boolean;
     left: number;
@@ -41,10 +40,7 @@ export function BonusWithdrawalForm({
           <option value="">Pilih karyawan…</option>
           {employees.map((candidate) => (
             <option key={candidate.id} value={candidate.id}>
-              {candidate.fullName}
-              {candidate.employeeCode && candidate.employeeCode !== candidate.fullName
-                ? ` - ${candidate.employeeCode}`
-                : ""}
+              {candidate.employeeCode?.trim() || candidate.id}
               {!candidate.active ? " (tidak aktif)" : ""}
             </option>
           ))}

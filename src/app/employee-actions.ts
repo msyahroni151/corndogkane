@@ -31,7 +31,7 @@ function read(form: FormData) {
     if (typeof value === "string" && value.length > (key === "notes" ? 2000 : 254))
       throw new Error("Isian terlalu panjang.");
   const activityStatus = get("activityStatus");
-  if (!["AKTIF", "RESIGN"].includes(activityStatus)) throw new Error("Status aktif tidak valid.");
+  if (!["AKTIF", "RESIGN", "BLACKLIST"].includes(activityStatus)) throw new Error("Status aktif tidak valid.");
   const outletDailyRate = usesOutletDailyRate({
     position,
   });
@@ -85,35 +85,13 @@ function read(form: FormData) {
     notes: optional("notes"),
   };
 }
-export async function saveEmployee(_: FormState, form: FormData): Promise<FormState> {
-  await requireAccess("karyawan", form.get("id") || form.get("existingId") ? "edit" : "create");
-  const actor = await requireAccess("karyawan");
-  let data: ReturnType<typeof read>;
-  try {
-    data = read(form);
-  } catch (error) {
-    return { error: (error as Error).message };
-  }
-  const existingId = String(form.get("existingId") || "");
-  if (!departments.some((department) => department === data.department)) {
-    if (!existingId) return { error: "Pilih departemen dari daftar yang tersedia." };
-    const existing = await getPrisma().employee.findUnique({
-      where: { id: existingId },
-      select: { department: true },
-    });
-    if (!existing || existing.department !== data.department)
-      return { error: "Pilih departemen dari daftar yang tersedia." };
-  }
-  try {
-    if (existingId) {
-      await getPrisma().$transaction(async (tx) => {
-        if (!data.active) {
+async function assertCanDeactivateEmployee(tx: Prisma.TransactionClient, existingId: string, actorRole: string | null | undefined) {
           await tx.$executeRaw`SELECT pg_advisory_xact_lock(816031)`;
           const owner = await tx.user.findFirst({
             where: { employeeId: existingId, active: true, role: { systemKey: "OWNER" } },
             select: { id: true, roleId: true },
           });
-          if (owner && actor.roleSystemKey !== "OWNER") {
+          if (owner && actorRole !== "OWNER") {
             const error = new Error(
               "Hanya Owner yang dapat menonaktifkan karyawan yang memiliki akun Owner.",
             );
@@ -138,6 +116,37 @@ export async function saveEmployee(_: FormState, form: FormData): Promise<FormSt
             throw error;
           }
         }
+export async function saveEmployee(_: FormState, form: FormData): Promise<FormState> {
+  await requireAccess("karyawan", form.get("id") || form.get("existingId") ? "edit" : "create");
+  const actor = await requireAccess("karyawan");
+  let data: ReturnType<typeof read>;
+  try {
+    data = read(form);
+  } catch (error) {
+    return { error: (error as Error).message };
+  }
+  const existingId = String(form.get("existingId") || "");
+  if (!departments.some((department) => department === data.department)) {
+    if (!existingId) return { error: "Pilih departemen dari daftar yang tersedia." };
+    const existing = await getPrisma().employee.findUnique({
+      where: { id: existingId },
+      select: { department: true },
+    });
+    if (!existing || existing.department !== data.department)
+      return { error: "Pilih departemen dari daftar yang tersedia." };
+  }
+  try {
+    if (existingId) {
+      await getPrisma().$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(816031)`;
+        await tx.$executeRaw`SELECT id FROM employees WHERE id=${existingId} FOR UPDATE`;
+        const current = await tx.employee.findUnique({ where: { id: existingId }, select: { activityStatus: true, updatedAt: true } });
+        if (current?.activityStatus === "BLACKLIST" && data.active && String(form.get("recordVersion") || "") !== current.updatedAt.toISOString()) {
+          const error = new Error("Data blacklist sudah berubah. Muat ulang biodata sebelum mengaktifkan kembali karyawan.");
+          error.name = "EmployeeAccessValidation";
+          throw error;
+        }
+        if (!data.active) await assertCanDeactivateEmployee(tx, existingId, actor.roleSystemKey);
         await tx.employee.update({ where: { id: existingId }, data });
         if (!data.active) await revokeAuthentication(tx, { employeeId: existingId });
       });
@@ -159,4 +168,27 @@ export async function saveEmployee(_: FormState, form: FormData): Promise<FormSt
   revalidatePath("/karyawan");
   revalidatePath("/dashboard");
   return { success: "Biodata berhasil disimpan." };
+}
+export async function blacklistEmployee(_: FormState, form: FormData): Promise<FormState> {
+  await requireAccess("karyawan", "edit");
+  const actor = await requireAccess("karyawan");
+  const id = String(form.get("id") || "").trim(), version = String(form.get("version") || "");
+  if (!id || id.length > 254 || form.get("confirm") !== "yes") return { error: "Konfirmasi karyawan yang akan diblacklist." };
+  try {
+    await getPrisma().$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(816031)`;
+      await tx.$executeRaw`SELECT id FROM employees WHERE id=${id} FOR UPDATE`;
+      const row = await tx.employee.findUnique({ where: { id } });
+      const fail = (message: string): never => { const error = new Error(message); error.name = "EmployeeAccessValidation"; throw error; };
+      if (!row) fail("Data karyawan tidak ditemukan.");
+      if (row!.updatedAt.toISOString() !== version) fail("Data karyawan telah berubah. Muat ulang daftar lalu coba lagi.");
+      await assertCanDeactivateEmployee(tx, id, actor.roleSystemKey);
+      await tx.employee.update({ where: { id }, data: { activityStatus: "BLACKLIST", active: false } });
+      await revokeAuthentication(tx, { employeeId: id });
+    });
+  } catch (error) {
+    return { error: error instanceof Error && error.name === "EmployeeAccessValidation" ? error.message : "Blacklist belum tersimpan. Coba kembali." };
+  }
+  for (const route of ["/karyawan", "/karyawan/" + encodeURIComponent(id), "/dashboard", "/jadwal", "/absensi", "/rekap-saldo", "/payroll"]) revalidatePath(route);
+  return { success: "Karyawan diblacklist dan otomatis tidak aktif." };
 }

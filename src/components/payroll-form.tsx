@@ -8,6 +8,7 @@ import { saveAttendance } from "@/app/attendance-actions";
 import { createPayroll, decidePayroll, type PayrollFormState } from "@/app/payroll-actions";
 import { rupiah } from "@/lib/money";
 import type { FormState } from "@/lib/form-state";
+import { SettlementPaymentForm, type SettlementPaymentSource } from "@/components/settlement-payment-form";
 
 type LateDay = NonNullable<PayrollFormState["preview"]>["lateDays"][number];
 
@@ -112,6 +113,8 @@ export function PayrollForm({
   const [loanDirty, setLoanDirty] = useState(false);
   const [showLate, setShowLate] = useState(false);
   const [selectedDay, setSelectedDay] = useState("");
+  const [showSettlements, setShowSettlements] = useState(false);
+  const [paymentReview, setPaymentReview] = useState<SettlementPaymentSource | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
   const router = useRouter();
@@ -135,6 +138,7 @@ export function PayrollForm({
     setLoanDirty(false);
     setShowLate(false);
     setSelectedDay("");
+    setPaymentReview(null); setShowSettlements(false);
   }
 
   return (
@@ -262,6 +266,7 @@ export function PayrollForm({
                   ))}
                 </dl>
                 <div className="flex flex-wrap gap-2">
+                  {preview.settlementRows.length > 0 && <button type="button" className="button-secondary" onClick={() => { setShowSettlements(!showSettlements); setPaymentReview(null); }}>{showSettlements ? "Tutup rincian selisih" : "Edit pembayaran selisih"}</button>}
                   {preview.loans.length > 0 && (
                     <button
                       type="button"
@@ -290,7 +295,7 @@ export function PayrollForm({
                 </div>
                 {editLoans && (
                   <p className="text-sm text-slate-500">
-                    Isi 0 untuk menunda potongan kasbon. Klik Hitung ulang setelah mengubah nominal.
+                    Seluruh sisa kasbon berjalan ditampilkan tanpa batas tanggal payroll. Isi 0 untuk menunda potongan. Klik Hitung ulang setelah mengubah nominal.
                   </p>
                 )}
                 {preview.loans.map((loan) =>
@@ -320,6 +325,7 @@ export function PayrollForm({
                     />
                   ),
                 )}
+                {showSettlements && <div className="space-y-2 rounded-xl border border-slate-200 p-4"><p className="text-xs text-slate-500">Kekurangan mulai 16 November 2026. Pembayaran di luar payroll langsung mengurangi Rekap Saldo.</p>{preview.settlementRows.map(r => <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 py-3"><span className="text-sm">{r.date} · {r.outlet} · sisa {rupiah(r.left)}</span>{preview.canEditSettlement && <button type="button" className="button-secondary" onClick={() => setPaymentReview(r)}>Catat pembayaran</button>}</div>)}</div>}
                 {showLate && (
                   <div className="overflow-x-auto rounded-xl border border-slate-200">
                     <table className="w-full text-left text-sm">
@@ -412,7 +418,7 @@ export function PayrollForm({
                   disabled={
                     pending ||
                     loanDirty ||
-                    !!day ||
+                    !!day || !!paymentReview ||
                     preview.netPay < 0 ||
                     preview.netPay > 1000000000
                   }
@@ -425,6 +431,7 @@ export function PayrollForm({
           )}
         </div>
       </form>
+      {paymentReview && <div className="mt-5"><SettlementPaymentForm key={paymentReview.id + paymentReview.left} review={paymentReview} onSaved={() => { setPaymentReview(null); setReviewed(""); formRef.current?.requestSubmit(previewButton.current ?? undefined); }} /></div>}
       {day && (
         <PayrollAttendanceCorrection
           key={day.version}

@@ -30,7 +30,7 @@ export const employeeFields = [
   {
     key: "activityStatus",
     label: "Status aktif",
-    options: ["AKTIF", "RESIGN"],
+    options: ["AKTIF", "RESIGN", "BLACKLIST"],
     required: true,
   },
   { key: "leftAt", label: "Tanggal keluar", type: "date" },

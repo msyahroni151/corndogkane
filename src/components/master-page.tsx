@@ -10,6 +10,7 @@ import { outletDays, readOutletHours } from "@/lib/outlet-settings";
 import { rupiah } from "@/lib/money";
 import { RecordForm } from "@/components/record-form";
 import type { RecordField } from "@/lib/record-fields";
+import { OutletOwnershipBadge } from "@/components/outlet-ownership-badge";
 
 export type MasterQuery = {
   q?: string;
@@ -184,6 +185,7 @@ export async function MasterPage({
                           id: editOutlet.id,
                           name: editOutlet.name,
                           nameCode: editOutlet.nameCode,
+                          ownershipType: editOutlet.ownershipType,
                           areaId: editOutlet.areaId,
                           active: editOutlet.active,
                           closed: editOutlet.closed,
@@ -254,6 +256,7 @@ export async function MasterPage({
                       <tr key={outlet.id}>
                         <td className="p-4">
                           <p className="font-semibold">{outlet.name}</p>
+                          <div className="mt-1.5"><OutletOwnershipBadge value={outlet.ownershipType} /></div>
                           <p className="mt-1 text-xs text-slate-500">{outlet.id}</p>
                         </td>
                         <td className="p-4">

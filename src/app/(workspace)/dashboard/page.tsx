@@ -4,14 +4,14 @@ import { requireAccess } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
 import { todayWib, employeeGroup } from "@/lib/placements";
 import { UiIcon, type IconName } from "@/components/ui-icon";
+import { OutletRevenueComparison } from "@/components/outlet-revenue-comparison";
 async function Content() {
   await requireAccess("dashboard");
   const db = getPrisma();
   const today = new Date(todayWib() + "T00:00:00Z");
-  const [total, active, departments, outlets, areas, placements, recent, employees] =
+  const [statusGroups, departments, outlets, areas, placements, recent, employees] =
     await Promise.all([
-      db.employee.count(),
-      db.employee.count({ where: { active: true } }),
+      db.employee.groupBy({ by: ["active", "activityStatus"], _count: { _all: true } }),
       db.employee.groupBy({ by: ["department"], _count: true, orderBy: { department: "asc" } }),
       db.outlet.count({ where: { active: true, area: { active: true } } }),
       db.area.count({ where: { active: true } }),
@@ -35,6 +35,12 @@ async function Content() {
         select: { id: true, department: true, position: true, active: true },
       }),
     ]);
+  const total = statusGroups.reduce((sum, group) => sum + group._count._all, 0);
+  const active = statusGroups.filter(group => group.active && group.activityStatus !== "BLACKLIST").reduce((sum, group) => sum + group._count._all, 0);
+  const blacklisted = statusGroups.filter(group => group.activityStatus === "BLACKLIST").reduce((sum, group) => sum + group._count._all, 0);
+  const inactive = total - active - blacklisted;
+  const activeShare = total ? active / total * 100 : 0;
+  const blacklistEnd = total ? (active + blacklisted) / total * 100 : 0;
   const eligible = employees.filter((e) => employeeGroup(e) !== null);
   const assigned = new Set(placements.map((p) => p.employeeId));
   const covered = eligible.filter((e) => assigned.has(e.id)).length;
@@ -46,7 +52,7 @@ async function Content() {
     {
       label: "Karyawan aktif",
       value: active,
-      detail: `${total - active} karyawan tidak aktif`,
+      detail: `${inactive} tidak aktif · ${blacklisted} blacklist`,
       icon: "check",
     },
     {
@@ -125,13 +131,13 @@ async function Content() {
             </section>
             <section className="panel p-6">
               <h2 className="text-sm font-bold">Status karyawan</h2>
-              <p className="mt-1 text-xs text-slate-400">Proporsi karyawan aktif dalam tim</p>
+              <p className="mt-1 text-xs text-slate-400">Proporsi aktif, tidak aktif, dan blacklist</p>
               <div className="my-7 flex justify-center">
                 <div
                   role="img"
-                  aria-label={`${active} aktif dari ${total} karyawan, ${activePercent} persen`}
+                  aria-label={`${active} aktif, ${inactive} tidak aktif, ${blacklisted} blacklist dari ${total} karyawan`}
                   className="flex h-40 w-40 items-center justify-center rounded-full"
-                  style={{ background: `conic-gradient(#3b7557 ${activePercent}%, #edf2ed 0)` }}
+                  style={{ background: `conic-gradient(#3b7557 0% ${activeShare}%, #dc2626 ${activeShare}% ${blacklistEnd}%, #edf2ed ${blacklistEnd}% 100%)` }}
                 >
                   <div className="flex h-32 w-32 flex-col items-center justify-center rounded-full bg-white">
                     <span className="text-3xl font-bold">{activePercent}%</span>
@@ -139,7 +145,7 @@ async function Content() {
                   </div>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-3 border-t border-slate-100 pt-4">
+              <div className="grid grid-cols-1 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-3">
                 <div className="text-xs text-slate-500">
                   <span className="mr-2 inline-block h-2 w-2 rounded-full bg-[#3b7557]" />
                   Aktif <strong className="float-right text-[#233d32]">{active}</strong>
@@ -147,7 +153,11 @@ async function Content() {
                 <div className="text-xs text-slate-500">
                   <span className="mr-2 inline-block h-2 w-2 rounded-full bg-slate-200" />
                   Tidak aktif{" "}
-                  <strong className="float-right text-[#233d32]">{total - active}</strong>
+                  <strong className="float-right text-[#233d32]">{inactive}</strong>
+                </div>
+                <div className="text-xs text-slate-500">
+                  <span className="mr-2 inline-block h-2 w-2 rounded-full bg-red-600" />
+                  Blacklist <strong className="float-right text-red-700">{blacklisted}</strong>
                 </div>
               </div>
             </section>
@@ -325,9 +335,11 @@ async function Content() {
         </aside>
       </div>
       <p className="mt-6 text-[11px] leading-5 text-slate-400">
-        Ringkasan berasal dari database website. Data spreadsheet belum diimpor; modul absensi dan
-        payroll masih dalam pengembangan.
+        Ringkasan berasal dari biodata, penempatan, dan rekap operasional yang tersimpan di website.
       </p>
+      <div className="mt-6">
+        <OutletRevenueComparison today={todayWib()} />
+      </div>
     </>
   );
 }

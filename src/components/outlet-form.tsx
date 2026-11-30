@@ -7,6 +7,7 @@ import { useCloseFormDialog } from "@/components/form-dialog";
 import { saveOutlet } from "@/app/master-actions";
 import { outletDays, type OutletHours } from "@/lib/outlet-settings";
 import type { FormState } from "@/lib/form-state";
+import { outletOwnershipOptions } from "@/lib/outlet-ownership";
 export function OutletForm({
   areas,
   initial,
@@ -18,6 +19,7 @@ export function OutletForm({
     id: string;
     name: string;
     nameCode?: string | null;
+    ownershipType?: string | null;
     areaId: string;
     active: boolean;
     closed?: boolean;
@@ -38,6 +40,7 @@ export function OutletForm({
   const [hours, setHours] = useState<OutletHours>(
     initial?.hours || outletDays.map(() => ({ open: "", close: "", closed: false })),
   );
+  const [ownershipType, setOwnershipType] = useState(initial?.ownershipType || "");
   const [state, action, pending] = useActionState<FormState, FormData>(saveOutlet, {});
   const close = useCloseFormDialog(),
     router = useRouter(),
@@ -63,6 +66,18 @@ export function OutletForm({
       <input name="dailyRate" type="hidden" value={rate} />
       <input name="operatingHours" type="hidden" value={JSON.stringify(hours)} />
       <fieldset disabled={pending} className="space-y-5">
+        <fieldset>
+          <legend className="mb-2 text-sm font-semibold">Jenis kepemilikan outlet *</legend>
+          <p className="mb-3 text-xs text-slate-500">Pilih satu jenis outlet. Warna penandanya mengikuti pilihan ini.</p>
+          <div className="grid gap-2 sm:grid-cols-3">
+            {outletOwnershipOptions.map(option => <label key={option.value} className="cursor-pointer">
+              <input type="radio" name="ownershipType" value={option.value} checked={ownershipType === option.value} onChange={() => setOwnershipType(option.value)} required className="peer sr-only" />
+              <span className={`flex items-center gap-3 rounded-xl border p-3 text-sm font-semibold transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-emerald-600 peer-focus-visible:ring-offset-2 ${ownershipType === option.value ? option.classes : "border-slate-200 bg-white text-slate-500 hover:bg-slate-50"}`}>
+                <span aria-hidden="true" className="flex h-5 w-5 shrink-0 items-center justify-center rounded border bg-white text-xs" style={{ color: option.color, borderColor: ownershipType === option.value ? option.color : "#cbd5e1" }}>{ownershipType === option.value ? "✓" : ""}</span>{option.label}
+              </span>
+            </label>)}
+          </div>
+        </fieldset>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="field">
             Nama outlet *

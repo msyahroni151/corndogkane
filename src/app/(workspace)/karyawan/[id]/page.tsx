@@ -18,6 +18,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
     notFound();
   }
   const values: Record<string, string> = {};
+  values.recordVersion = row.updatedAt.toISOString();
   for (const [key, value] of Object.entries(row)) {
     if (value instanceof Date) values[key] = value.toISOString().slice(0, 10);
     else if (typeof value === "string") values[key] = value;

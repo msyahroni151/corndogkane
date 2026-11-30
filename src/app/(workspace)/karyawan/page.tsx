@@ -5,6 +5,7 @@ import { displayDate } from "@/lib/placements";
 import Link from "next/link";
 import { UiIcon } from "@/components/ui-icon";
 import { EmployeeForm } from "@/components/employee-form";
+import { BlacklistEmployeeForm } from "@/components/blacklist-employee-form";
 import { FormDialog } from "@/components/form-dialog";
 import { requireAccess } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
@@ -35,6 +36,7 @@ async function Content({
         joinedAt: true,
         position: true,
         activityStatus: true,
+        updatedAt: true,
       },
     }),
     getPrisma().employee.count({ where }),
@@ -161,12 +163,13 @@ async function Content({
                     </td>
                     <td className="whitespace-nowrap px-5 py-5">
                       <span
-                        className={`inline-flex rounded-full border px-3 py-1 text-[10px] font-medium ${row.activityStatus === "AKTIF" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-500"}`}
+                        className={`inline-flex rounded-full border px-3 py-1 text-[10px] font-medium ${row.activityStatus === "BLACKLIST" ? "border-red-200 bg-red-50 text-red-700" : row.activityStatus === "AKTIF" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-500"}`}
                       >
                         {row.activityStatus}
                       </span>
                     </td>
                     <td className="px-5 py-5">
+                      <div className="flex flex-wrap items-center gap-2">
                       <Link
                         aria-label={"Edit " + row.fullName}
                         className="inline-flex rounded-lg border border-slate-200 bg-white px-3 py-2 text-[11px] font-semibold text-[#3b6051] shadow-sm hover:border-emerald-300 hover:bg-emerald-50"
@@ -174,6 +177,8 @@ async function Content({
                       >
                         Edit
                       </Link>
+                      {row.activityStatus !== "BLACKLIST" && <FormDialog title="Blacklist karyawan" trigger="Blacklist" compact danger triggerClassName="inline-flex rounded-lg border border-red-200 bg-white px-3 py-2 text-[11px] font-semibold text-red-700 hover:bg-red-50"><BlacklistEmployeeForm id={row.id} name={row.fullName} version={row.updatedAt.toISOString()} /></FormDialog>}
+                      </div>
                     </td>
                   </tr>
                 ))}

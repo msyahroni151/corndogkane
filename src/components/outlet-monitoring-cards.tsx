@@ -13,6 +13,7 @@ import { OutletOperationDialog } from "@/components/outlet-operation-dialog";
 import { LocalInput } from "@/components/local-input";
 import { APP_TIME_ZONE, dateToDisplay } from "@/lib/local-date";
 import { UiIcon } from "@/components/ui-icon";
+import { OutletOwnershipBadge } from "@/components/outlet-ownership-badge";
 import { outletDays, type OutletHours } from "@/lib/outlet-settings";
 import "./outlet-monitoring.css";
 
@@ -20,6 +21,7 @@ type OutletCard = {
   id: string;
   name: string;
   nameCode: string | null;
+  ownershipType?: string | null;
   areaId: string;
   areaName: string;
   hours: OutletHours | null;
@@ -414,6 +416,7 @@ export function OutletMonitoringCards({
                   </span>
                   <div className="monitor-outlet-name">
                     <h2>{outlet.name}</h2>
+                    <div className="mt-1"><OutletOwnershipBadge value={outlet.ownershipType} /></div>
                     <p>{outlet.areaName}</p>
                   </div>
                   <span

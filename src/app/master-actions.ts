@@ -7,6 +7,7 @@ import { requireAccess } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
 import { Prisma } from "@/generated/prisma/client";
 import type { FormState } from "@/lib/form-state";
+import { isOutletOwnership, type OutletOwnership } from "@/lib/outlet-ownership";
 function read(form: FormData, key: string) {
   return String(form.get(key) || "").trim();
 }
@@ -89,6 +90,7 @@ export async function saveOutlet(_: FormState, form: FormData): Promise<FormStat
       areaId: string;
       dailyRate: number;
       operatingHours: OutletHours;
+      ownershipType: OutletOwnership;
       latitude: number | null;
       longitude: number | null;
       address: string | null;
@@ -96,6 +98,9 @@ export async function saveOutlet(_: FormState, form: FormData): Promise<FormStat
     id: string;
   try {
     const nameCode = read(form, "nameCode").toUpperCase();
+    const ownershipType = read(form, "ownershipType");
+    if (form.getAll("ownershipType").length !== 1 || !isOutletOwnership(ownershipType))
+      throw Error("Pilih satu jenis outlet: Internal, Eksternal, atau Investor.");
     if (nameCode.length > 40) throw Error("Kode nama maksimal 40 karakter.");
     const outletStatus = read(form, "active");
     if (!["true", "false", "closed"].includes(outletStatus))
@@ -108,6 +113,7 @@ export async function saveOutlet(_: FormState, form: FormData): Promise<FormStat
     data = {
       name: name(form),
       nameCode: nameCode || null,
+      ownershipType,
       active: outletStatus === "true",
       closed: outletStatus === "closed",
       areaId: read(form, "areaId"),

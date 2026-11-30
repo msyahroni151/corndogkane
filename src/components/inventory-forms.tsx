@@ -634,7 +634,7 @@ export function InventoryProductionForm({
             }}
           />
         </label>
-        <label className="field sm:col-span-2">
+        <label className="field">
           Gunakan sisa produksi (opsional)
           <select
             name="reuseBatchId"

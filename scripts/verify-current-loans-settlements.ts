@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import { outstandingLoans, loanPaymentDate } from "../src/lib/loan-balances";
+import { settlementLeft, validateSettlementPayments, canReviseAutomaticSettlement, SETTLEMENT_PENDING_START } from "../src/lib/settlements";
+import { validateLedger } from "../src/lib/money";
+const old = new Date("2026-07-15Z"), later = new Date("2026-11-25Z"), payday = new Date("2026-11-30Z");
+const entries=[{id:"OLD",kind:"LOAN",amount:30000,date:old,sourceId:null},{id:"NEW",kind:"LOAN",amount:50000,date:later,sourceId:null},{id:"REP",kind:"REPAYMENT",amount:15000,date:new Date("2026-11-15Z"),sourceId:"OLD"}];
+const loans=outstandingLoans(entries);assert.deepEqual(loans.map(l=>[l.id,l.left]),[["OLD",15000],["NEW",50000]]);
+const postings=loans.map(l=>({id:"P"+l.id,kind:"REPAYMENT",amount:l.left,sourceId:l.id,date:loanPaymentDate(l.date,payday)}));assert.equal(validateLedger([...entries,...postings]),null);assert.equal(outstandingLoans([...entries,...postings]).length,0);assert.equal(+loanPaymentDate(later,new Date("2026-11-15Z")),+later);
+const review={id:"S",employeeId:"E",date:SETTLEMENT_PENDING_START,amount:30000,deductions:[{amount:5000}],manualPayments:[{amount:10000}]};assert.equal(settlementLeft(review),15000);assert.equal(validateSettlementPayments({S:15000},[review],payday),null);assert.ok(validateSettlementPayments({S:15001},[review],payday));assert.equal(settlementLeft({...review,manualPayments:[{amount:25000}]}),0);assert.equal(SETTLEMENT_PENDING_START.toISOString().slice(0,10),"2026-11-16");assert.ok(canReviseAutomaticSettlement({automatic:true,deductions:[],manualPayments:[]}));assert.ok(!canReviseAutomaticSettlement({automatic:true,deductions:[],manualPayments:[{}]}));
+console.log("PASS: all outstanding loans regardless payroll range, carry-over partial balances, chronological repayments, settlement cutoff and manual/payroll payment totals.");

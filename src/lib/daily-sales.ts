@@ -1,6 +1,7 @@
 import { Prisma } from "@/generated/prisma/client";
 import { SaleError } from "@/lib/sale-input";
 import { operationalCash } from "@/lib/outlet-operations";
+import { canReviseAutomaticSettlement } from "@/lib/settlements";
 export type SalesAmounts = {
   totalGross: number;
   qris: number;
@@ -70,6 +71,7 @@ export async function refreshDailySales(
     throw new SaleError("Belum ada transaksi POS atau tambahan manual.");
   const approved = await tx.settlementReview.findFirst({
     where: { operationId: id, status: "APPROVED" },
+    include: { deductions: true, manualPayments: true },
   });
   const confirmed =
     !!confirmation || (day.reconciledRevision === day.salesRevision && !!day.salesChoice);
@@ -91,7 +93,7 @@ export async function refreshDailySales(
         ? ledger
         : manual || salesAmounts(day)!;
   if (
-    approved &&
+    approved && !canReviseAutomaticSettlement(approved) &&
     (approved.expectedCash !== operationalCash({ ...selected, expenseAmount: day.expenseAmount }) ||
       approved.receivedCash !== day.cashReceived)
   )

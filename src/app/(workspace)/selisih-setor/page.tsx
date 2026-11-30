@@ -3,12 +3,13 @@ import { requireAccess } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
 import { todayWib, parseCivilDate, displayDate } from "@/lib/placements";
 import { operationalCash } from "@/lib/outlet-operations";
-import { settlementLeft } from "@/lib/settlements";
+import { settlementLeft, SETTLEMENT_PENDING_START } from "@/lib/settlements";
 import { rupiah } from "@/lib/money";
 import { LocalInput } from "@/components/local-input";
 import { SortableTable } from "@/components/sortable-table";
 import { FormDialog } from "@/components/form-dialog";
 import { SettlementDecisionForm } from "@/components/settlement-decision-form";
+import { SettlementPaymentForm } from "@/components/settlement-payment-form";
 type Query = { from?: string; to?: string; employee?: string; status?: string };
 export default async function SettlementDifferencePage({
   searchParams,
@@ -19,7 +20,7 @@ export default async function SettlementDifferencePage({
   const query = await searchParams,
     db = getPrisma(),
     today = todayWib();
-  const from = query.from || today.slice(0, 8) + "01",
+  const from = query.from && query.from >= "2026-11-16" ? query.from : "2026-11-16",
     to = query.to || today;
   let start = parseCivilDate(today),
     end = start,
@@ -27,6 +28,7 @@ export default async function SettlementDifferencePage({
   try {
     start = parseCivilDate(from);
     end = parseCivilDate(to);
+    if (start < SETTLEMENT_PENDING_START) start = SETTLEMENT_PENDING_START;
     if (end < start || end.getTime() - start.getTime() > 365 * 86400000) throw Error();
   } catch {
     error = "Pilih rentang tanggal yang valid, maksimal 366 hari.";
@@ -52,6 +54,7 @@ export default async function SettlementDifferencePage({
               orderBy: [{ createdAt: "desc" }, { id: "desc" }],
               include: {
                 createdBy: { select: { name: true } },
+                manualPayments: { orderBy: { createdAt: "asc" } },
                 deductions: {
                   include: { payroll: { select: { id: true, endDate: true, status: true } } },
                   orderBy: { createdAt: "asc" },
@@ -78,7 +81,7 @@ export default async function SettlementDifferencePage({
                 ? "REJECTED"
                 : "PENDING";
       const approved = status === "APPROVED" ? review.amount : 0,
-        paid = status === "APPROVED" ? review.deductions.reduce((s, p) => s + p.amount, 0) : 0;
+        paid = status === "APPROVED" ? review.deductions.reduce((s, p) => s + p.amount, 0) + review.manualPayments.reduce((s, p) => s + p.amount, 0) : 0;
       return {
         row,
         cash,
@@ -169,8 +172,9 @@ export default async function SettlementDifferencePage({
         </h2>
         <p className="p-5 text-xs leading-6 text-slate-500">
           Sumber: rekap operasional outlet. SELISIH = REAL − CASH. REAL kosong belum dihitung
-          sebagai kekurangan. Hanya kekurangan yang disetujui dapat dipilih untuk dipotong melalui
-          payroll; draft belum mengurangi saldo. Kelebihan setoran bersifat informasi.
+          sebagai kekurangan. Selisih minus pada rekap final mulai 16 November 2026 otomatis
+          disetujui. Pembayaran di luar payroll dan potongan payroll mengurangi sisa; draft belum
+          mengurangi saldo. Kelebihan setoran bersifat informasi.
         </p>
         <div className="overflow-x-auto">
           <SortableTable className="w-full min-w-[1350px] text-left text-sm">
@@ -185,7 +189,7 @@ export default async function SettlementDifferencePage({
                   "Selisih",
                   "Status",
                   "Disetujui dipotong",
-                  "Sudah dipotong",
+                  "Sudah dibayar / dipotong",
                   "Sisa potongan",
                   "Aksi",
                 ].map((t) => (
@@ -222,13 +226,14 @@ export default async function SettlementDifferencePage({
                     <span
                       className={`rounded-full px-2 py-1 text-xs ${status === "PENDING" ? "bg-amber-50 text-amber-700" : status === "REJECTED" ? "bg-red-50 text-red-700" : status === "APPROVED" || status === "MATCH" ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"}`}
                     >
-                      {statuses[status as keyof typeof statuses]}
+                      {status === "APPROVED" && approved > 0 && left === 0 ? "Lunas" : statuses[status as keyof typeof statuses]}
                     </span>
                   </td>
                   <td className="p-4 whitespace-nowrap">{rupiah(approved)}</td>
                   <td className="p-4 whitespace-nowrap">{rupiah(paid)}</td>
                   <td className="p-4 whitespace-nowrap font-semibold">{rupiah(left)}</td>
                   <td className="p-4">
+                    {status === "APPROVED" && left > 0 && <FormDialog title="Pembayaran selisih setoran" trigger="Catat pembayaran" compact><SettlementPaymentForm review={{ id: row.settlementReviews[0].id, version: row.settlementReviews[0].sourceVersion, date: displayDate(row.date), outlet: row.outletName, left }} /></FormDialog>}
                     {status === "PENDING" && row.cashReceived != null && (
                       <FormDialog title="Persetujuan Selisih Setoran" trigger="Proses">
                         <SettlementDecisionForm
@@ -262,6 +267,7 @@ export default async function SettlementDifferencePage({
                                   {rupiah(p.amount)}
                                 </p>
                               ))}
+                              {review.manualPayments.map(p => <p key={p.id}>{displayDate(p.date)} · pembayaran di luar payroll {rupiah(p.amount)} · {p.notes}</p>)}
                             </div>
                           ))}
                         </div>

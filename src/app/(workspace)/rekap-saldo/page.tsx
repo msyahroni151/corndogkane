@@ -1,6 +1,6 @@
 import { isCurrentLedgerEntry } from "@/lib/bonus-period";
 import { BalanceSummary } from "@/components/balance-summary";
-import { settlementLeft } from "@/lib/settlements";
+import { settlementLeft, SETTLEMENT_PENDING_START } from "@/lib/settlements";
 import { requireAccess } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
 import { attendanceSummary } from "@/lib/attendance";
@@ -32,9 +32,11 @@ export default async function BalanceSummaryPage({
       where: {
         cashReceived: { not: null },
         crew: { active: true },
+        date: { gte: SETTLEMENT_PENDING_START },
       },
       select: {
         crewId: true,
+        date: true,
         totalGross: true,
         qris: true,
         gofood: true,
@@ -54,6 +56,7 @@ export default async function BalanceSummaryPage({
             amount: true,
             sourceVersion: true,
             deductions: { select: { amount: true } },
+            manualPayments: { select: { amount: true } },
           },
         },
       },
@@ -71,6 +74,7 @@ export default async function BalanceSummaryPage({
       continue;
     }
     if (
+      operation.date < SETTLEMENT_PENDING_START ||
       operation.cashReceived == null ||
       review?.sourceVersion === operation.updatedAt.toISOString()
     )
