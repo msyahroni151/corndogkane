@@ -99,6 +99,6 @@ export function canImportOutletCrew(employee: OutletCrew) {
   if (employee.position.trim().toUpperCase() === "AREA SUPERVISOR") return true;
   return (
     employee.department.trim().toUpperCase() === "OPERASIONAL OUTLET" &&
-    ["CREW OUTLET", "CREW BACKUP"].includes(employee.position.trim().toUpperCase())
+    ["CREW OUTLET", "LEADER CREW", "CREW BACKUP"].includes(employee.position.trim().toUpperCase())
   );
 }

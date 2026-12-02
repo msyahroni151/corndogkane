@@ -376,7 +376,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
               defaultValue={query.group || ""}
             >
               <option value="">Semua kelompok</option>
-              <option value="outlet">Outlet & backup</option>
+              <option value="outlet">Outlet & leader crew</option>
               <option value="warehouse">Gudang</option>
             </select>
           </label>

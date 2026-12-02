@@ -67,7 +67,7 @@ export default async function Placements({
     ? records
     : records.filter((record) => employeeGroup(record.employee) !== null);
   const sections = [
-    { title: "Penempatan outlet & backup", warehouse: false },
+    { title: "Penempatan outlet & leader crew", warehouse: false },
     { title: "Penempatan gudang", warehouse: true },
   ];
   return (
@@ -192,7 +192,7 @@ export default async function Placements({
               </div>
             ) : (
               <p className="p-6 text-sm text-slate-500">
-                Belum ada penempatan {section.warehouse ? "gudang" : "outlet/backup"}{" "}
+                Belum ada penempatan {section.warehouse ? "gudang" : "outlet/leader crew"}{" "}
                 {history ? "yang tersimpan" : "berjalan atau mendatang"}.
               </p>
             )}

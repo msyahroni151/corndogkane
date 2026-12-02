@@ -45,7 +45,7 @@ export async function refreshDailySales(
   let posGross = 0,
     additionalGross = 0;
   const stockPending = await tx.saleLine.count({
-    where: { stockApplied: false, sale: { operationId: id } },
+    where: { stockApplied: false, OR: [{ pendingReason: null }, { pendingReason: { not: "NOT_TRACKED" } }], sale: { operationId: id } },
   });
   for (const s of groups) {
     const total = s._sum.total || 0;

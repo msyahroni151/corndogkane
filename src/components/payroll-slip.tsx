@@ -72,8 +72,8 @@ export function PayrollSlip({
   const backup = isBackupEmployee(employee) || position === "LEADER AREA";
   const period = `${slipDate.format(payroll.startDate)} s.d. ${slipDate.format(payroll.endDate)}`;
   const earnings: Amount[] = [["Total Upah Dasar", payroll.basePay]];
-  if (backup || payroll.backupPay !== 0) earnings.push(["Tambahan Crew Backup", payroll.backupPay]);
-  if (backup || payroll.standbyPay !== 0) earnings.push(["Bonus Standby", payroll.standbyPay]);
+  if (backup || payroll.backupPay !== 0) earnings.push(["Tunjangan Jabatan", payroll.backupPay]);
+  if (backup || payroll.standbyPay !== 0) earnings.push(["Upah Standby", payroll.standbyPay]);
   if (warehouse || payroll.warehouseBonus !== 0)
     earnings.push(["Bonus Jaga Sendiri", payroll.warehouseBonus]);
   if (!warehouse || payroll.bonusPaid !== 0)

@@ -392,7 +392,7 @@
     },
     {
       "path": "src/app/(workspace)/absensi/page.tsx",
-      "sha256": "dba6543faaa588fb8a5d640d5e7605cf94cc717fd9e22580ca54af064d203f23"
+      "sha256": "0f177a30c1d6e60faaca8e9e0da6c88e8eee5b225321def07c516641d3339dc8"
     },
     {
       "path": "src/app/(workspace)/admin-malam/master-akun/page.tsx",
@@ -460,7 +460,7 @@
     },
     {
       "path": "src/app/(workspace)/karyawan/[id]/page.tsx",
-      "sha256": "f0d42045127109bb3bde8c13d32fd4e20bf3a87b7f7e1206972ca978affa9fe2"
+      "sha256": "c46a04962c2196017060402472ef50b7110eaea8b4bf9e4db35a9cc4d036ac0e"
     },
     {
       "path": "src/app/(workspace)/karyawan/baru/page.tsx",
@@ -468,7 +468,7 @@
     },
     {
       "path": "src/app/(workspace)/karyawan/page.tsx",
-      "sha256": "1730a920f607b27afadc28cc16326dccbe90ef00fcbc7c650254b7a5d83d34bd"
+      "sha256": "0dba81a2fbfc101b3cf3dd69992c3301ade555d49fc0f8f7ad302b7d45f77565"
     },
     {
       "path": "src/app/(workspace)/kasbon/page.tsx",
@@ -504,7 +504,7 @@
     },
     {
       "path": "src/app/(workspace)/payroll/page.tsx",
-      "sha256": "a5f208f6d96d7f56182f4c0ab3d4611d04527864fadf405d348a9c2d84505d94"
+      "sha256": "c54b816da8fee926a448bdba4cc7f47889217f962192739cc1ca595b73895a5d"
     },
     {
       "path": "src/app/(workspace)/pelanggan/page.tsx",
@@ -512,7 +512,7 @@
     },
     {
       "path": "src/app/(workspace)/penempatan/page.tsx",
-      "sha256": "7828a435bf5ee59c83bfc69029386f32e669972b88b43c0cba442e2ebd360c4e"
+      "sha256": "b36bb265eba299e1d75d62c33f2aca269ed93d5f7545c1773bc7086d18466c18"
     },
     {
       "path": "src/app/(workspace)/portal-karyawan/[[...section]]/page.tsx",
@@ -540,7 +540,7 @@
     },
     {
       "path": "src/app/(workspace)/role/page.tsx",
-      "sha256": "e7bd00ab7bbcf0695243b5ff458190bc2ffa0698b29a6ecc5e28243a5e7ce0b0"
+      "sha256": "7eb936f05ef708189e012045e975d582bf8633ac39167b648815a8eff41d4903"
     },
     {
       "path": "src/app/(workspace)/selisih-setor/page.tsx",
@@ -600,7 +600,7 @@
     },
     {
       "path": "src/app/api/pos/sales/route.ts",
-      "sha256": "f73099314548527c03638001470030ae007f94e804c589039c5e58396ff42f50"
+      "sha256": "5344564dde9878da27ebcc749c7d935f3073caa12876ac16bcd62c7899c59fc1"
     },
     {
       "path": "src/app/api/schedules/share-warehouse/route.ts",
@@ -628,7 +628,7 @@
     },
     {
       "path": "src/app/employee-actions.ts",
-      "sha256": "8ac70f7a1eff5e9f27d07664f781c9138bc2003327d9a6d8d797bb25b8a23f67"
+      "sha256": "f5660e9f3a486260dddf0ec9d5943c8cbd248c7f1dd4d3ae7c2df6e20b1b153c"
     },
     {
       "path": "src/app/error.tsx",
@@ -716,7 +716,7 @@
     },
     {
       "path": "src/app/placement-actions.ts",
-      "sha256": "92ceabdf634846d5d622eec43887b392fa483632303c36e562c97bf26ce6cd4c"
+      "sha256": "07b47e3a9ad2cf44d5a58ee881f5af18c49e114ca3893442ea8c6fd97f39fb4a"
     },
     {
       "path": "src/app/portal-actions.ts",
@@ -744,11 +744,11 @@
     },
     {
       "path": "src/app/role-actions.ts",
-      "sha256": "293287cd00a8300c6232f7acbbf1539822eca74541986d7a8dffb708601bd027"
+      "sha256": "f5d3e87db1446d322a0029aa3a18f694292030e67f7fe0e2e3b124952d340b0e"
     },
     {
       "path": "src/app/schedule-actions.ts",
-      "sha256": "72bf05c74876111cfcabce2908227c9cc024cd8e099606d57a3d90a02a552268"
+      "sha256": "9b44774b96e16ed49b90c0f91a2bc975bdd1c6218794c230db000cb0109f3621"
     },
     {
       "path": "src/app/security-actions.ts",
@@ -880,7 +880,7 @@
     },
     {
       "path": "src/components/employee-form.tsx",
-      "sha256": "86061497b3d2eed9ccf822eadad795811399d3a23a45a0addf0bd8a8139b1f27"
+      "sha256": "38d09f19812af1145b38859294b3294616cad2e0ef6972fb42aba65000baf849"
     },
     {
       "path": "src/components/fixed-asset-forms.tsx",
@@ -1028,7 +1028,7 @@
     },
     {
       "path": "src/components/outlet-operation-dialog.tsx",
-      "sha256": "66b2f7070a0ae6a792ce3ec710c0264fee9dc5ccabdbd1381b3e48cdc95de702"
+      "sha256": "ff55b5f52dd8d3f822f88722becf173cf5e99aaaa2e3b8ca9b241700fb8d040e"
     },
     {
       "path": "src/components/outlet-owner-insights.tsx",
@@ -1072,7 +1072,7 @@
     },
     {
       "path": "src/components/payroll-form.tsx",
-      "sha256": "d3fd3635542d5d73da1aa1538130b12eb7108fdb5164b417087836366ac19d16"
+      "sha256": "af8e3177cdb8b396293612b8033c41aefd92355088e4176c4db1e7a45c6368d1"
     },
     {
       "path": "src/components/payroll-slip.css",
@@ -1080,7 +1080,7 @@
     },
     {
       "path": "src/components/payroll-slip.tsx",
-      "sha256": "eb2d801d88e96d078d7354066f716d03a100a7961dac0a3d70d767e6d3d5c390"
+      "sha256": "b8cc5380ed132f630b98794af80ed03d74f82470eed0f56e3e7b8e54d56b9eb6"
     },
     {
       "path": "src/components/pinned-table-controls.css",
@@ -1092,7 +1092,7 @@
     },
     {
       "path": "src/components/placement-form.tsx",
-      "sha256": "ea3894354c529bd776bab9bbfcc697252a29e8a0e2b7e2f652c40da3e41830fb"
+      "sha256": "fa2c0c58136d8cbcd2356d31a9bdf39c1aa19a7c52aab15ce049fa5e7850dbf4"
     },
     {
       "path": "src/components/portal-camera.tsx",
@@ -1104,7 +1104,7 @@
     },
     {
       "path": "src/components/pos-cashier.tsx",
-      "sha256": "2098fc0c78947d049b1513b7177c5afbb90a02d34f655eb82b3d205bba87e34c"
+      "sha256": "7fc30275757256e48ac350968a7618374b1b052bf59bed712e5e4541516a29a7"
     },
     {
       "path": "src/components/pos-open-transactions.tsx",
@@ -1160,7 +1160,7 @@
     },
     {
       "path": "src/components/role-settings-forms.tsx",
-      "sha256": "3fa7f3e3676378be2a6d40bb69b71e1bebca672d14ff75408be1a548dcf3daa9"
+      "sha256": "446fd9d8f2dbb930079792339fdc2b61c7b540a00ee2100191226b7a1ec3346c"
     },
     {
       "path": "src/components/rupiah-input.tsx",
@@ -1172,7 +1172,7 @@
     },
     {
       "path": "src/components/schedule-form.tsx",
-      "sha256": "266c850462f07a933af08af5809dd6796a5dfad53f6a17464e7b9ec781713e76"
+      "sha256": "eef27670ffa99561e2455bb793010a2eca7bd7a43186c3fd20c0c1a116fecc34"
     },
     {
       "path": "src/components/schedule-outlet-form.tsx",
@@ -1304,7 +1304,7 @@
     },
     {
       "path": "src/lib/daily-sales.ts",
-      "sha256": "ddee9aba57b15642b73d8a0ad76d81e9e8829610c5d6d0c39234d953a72b0f03"
+      "sha256": "beba3fba9b6ec2ef2639d8c4a3369441509b11891f480a427d9f8aceeb4013a9"
     },
     {
       "path": "src/lib/db.ts",
@@ -1312,7 +1312,7 @@
     },
     {
       "path": "src/lib/employee-fields.ts",
-      "sha256": "5e96a8547aa166e9665fd3cc01a2cdfa3a67de7c49da8837982f576c2ceea797"
+      "sha256": "243946e54e13475d65c7c6dd766d7bf49615fa50e1618403112118b4662bf208"
     },
     {
       "path": "src/lib/employee-portal.ts",
@@ -1416,11 +1416,11 @@
     },
     {
       "path": "src/lib/outlet-operation-write.ts",
-      "sha256": "75ff4a0f023b685f9699894085bc8a00caa874ccc16fb39a92d013e8e3a65c00"
+      "sha256": "7c2776d9695b8eb27e55e9c9c7f86ff38e8f30b6782c03f49afa7e7ba4091845"
     },
     {
       "path": "src/lib/outlet-operations.ts",
-      "sha256": "98c22da3b7888fba8aa222ae6f8148d014523fa63a0b5e54238c426ad78e90b5"
+      "sha256": "c13900a5fcb48b2edfd1da3d6ad651d8b8d02f2dbc5de20ce1d0389a9a56f3c4"
     },
     {
       "path": "src/lib/outlet-recap-image.ts",
@@ -1484,7 +1484,7 @@
     },
     {
       "path": "src/lib/placements.ts",
-      "sha256": "803b301b81bf3033f665c26f250451a07453f5f4c1dec4210f8b60b41d8edb86"
+      "sha256": "0932f5d3119f714c49997501ffa06ec3b95c77cea50a3c2c2e1f4c96bb114225"
     },
     {
       "path": "src/lib/portal-access.ts",
@@ -1504,7 +1504,7 @@
     },
     {
       "path": "src/lib/position-badge.ts",
-      "sha256": "2fa560f1e021b0f3900cdef79f1b209bc6417ca3f8e2e7090ef40d99b0438389"
+      "sha256": "2031f5e769f5e946eb735948ae25c865c1ecbe120e6c833859782e8528c30aad"
     },
     {
       "path": "src/lib/private-data.ts",
@@ -1560,7 +1560,7 @@
     },
     {
       "path": "src/lib/sale-service.ts",
-      "sha256": "92823a1688866b4a3b19ae7eab6db926974bd90333e4368469ddd108a6122892"
+      "sha256": "53464b4a8de8e32cff09b6f4bebacf4c0a526a17c69ffabda56564f723df2998"
     },
     {
       "path": "src/lib/schedule-outlet.ts",
@@ -1584,7 +1584,7 @@
     },
     {
       "path": "src/lib/share-schedule-image.ts",
-      "sha256": "98793d2bb3a38fd2a63b947d455d79d4d5b74010275eef9fad95fd533350990a"
+      "sha256": "082a0c40e5479bbb420d23e56729a20288dd71f1f4a3528744a7913a4dd70506"
     },
     {
       "path": "src/lib/share-schedule.ts",
@@ -1745,6 +1745,30 @@
     {
       "path": "prisma/migrations/20261130190000_automatic_settlement_incomplete_recaps/migration.sql",
       "sha256": "2c14a15d3deaaeb02473866e9d033c4cda5e73f8285f65e8dd68950258bce757"
+    },
+    {
+      "path": "src/lib/employee-management.ts",
+      "sha256": "dba75fafaea0d42b9316d05f2731b9e5309390bae1122a8e841c698de87991da"
+    },
+    {
+      "path": "prisma/migrations/20261202093000_pos_record_only_stock_reason/migration.sql",
+      "sha256": "60303f321231501064caefd421a1c75fccc0c5d5888a2adb61a31da85230c5c6"
+    },
+    {
+      "path": "prisma/migrations/20261202110000_hr_employee_provisioning_scope/migration.sql",
+      "sha256": "949a20a050dd189bc8c94fe41678c4199f55b1bbdb3d4ab36197fa938b274b71"
+    },
+    {
+      "path": "prisma/migrations/20261202130000_rename_crew_backup_to_leader_crew/migration.sql",
+      "sha256": "a4e8f8269e5c73947696d71ece1027839fab7661e3d85cb11ff187c1cc827c79"
+    },
+    {
+      "path": "scripts/verify-employee-management.ts",
+      "sha256": "92ce85aea5bbb743aeddccc6724cd532bdc065b2391cbb4790477f7b4c4105ef"
+    },
+    {
+      "path": "scripts/verify-leader-crew-payroll.ts",
+      "sha256": "ffd8a5a074b2d975e3cd8e409d95609901ea785a5dd11d49d1b647bd081e2d4f"
     }
   ]
 }

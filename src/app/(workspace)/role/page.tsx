@@ -1,3 +1,4 @@
+import { managementScope, canManageEmployee, canOfferLoginRole } from "@/lib/employee-management";
 import { canManageRole, roleActionPermissions } from "@/lib/permission-actions";
 import SearchForm from "next/form";
 import { requireAccess } from "@/lib/auth";
@@ -23,7 +24,7 @@ export default async function RolePage({
   const actor = await requireAccess("role");
   const owner = actor.roleSystemKey === "OWNER";
   const canManage = (role: { systemKey?: string | null; permissions: unknown }) =>
-    canManageRole(actor, role);
+    managementScope(actor)==="ALL" && canManageRole(actor, role);
   const query = await searchParams;
   const roleq = typeof query.roleq === "string" ? query.roleq.trim().slice(0, 100) : "";
   const accountq = typeof query.accountq === "string" ? query.accountq.trim().slice(0, 100) : "";
@@ -43,13 +44,13 @@ export default async function RolePage({
         roleId: true,
         updatedAt: true,
         role: { select: { name: true, active: true, systemKey: true, permissions: true } },
-        employee: { select: { active: true } },
+        employee: { select: { active: true, department:true, position:true } },
       },
     }),
     getPrisma().employee.findMany({
       where: { active: true, loginAccount: null },
       orderBy: { fullName: "asc" },
-      select: { id: true, fullName: true },
+      select: { id: true, fullName: true, department:true, position:true },
     }),
   ]);
   const visibleRoles = roles.filter((role) =>
@@ -57,12 +58,12 @@ export default async function RolePage({
       text.toLocaleLowerCase("id-ID").includes(roleq.toLocaleLowerCase("id-ID")),
     ),
   );
-  const visibleAccounts = accounts.filter((account) =>
+  const visibleAccounts = accounts.filter(account=>owner || !!account.employee && canManageEmployee(actor,account.employee)).filter((account) =>
     [account.name, account.email, account.employeeId || "", account.role?.name || ""].some((text) =>
       text.toLocaleLowerCase("id-ID").includes(accountq.toLocaleLowerCase("id-ID")),
     ),
   );
-  const choices = employees.map((employee) => ({ id: employee.id, name: employee.fullName }));
+  const choices = employees.filter(e=>canManageEmployee(actor,e)).map((employee) => ({ id: employee.id, name: employee.fullName }));
   const events = owner
     ? await getPrisma().securityEvent.findMany({
         orderBy: { createdAt: "desc" },
@@ -77,7 +78,7 @@ export default async function RolePage({
       })
     : [];
   const roleChoices = roles
-    .filter(canManage)
+    .filter(role=>canOfferLoginRole(actor,role))
     .map((role) => ({ id: role.id, name: role.name, active: role.active }));
   return (
     <div className="space-y-6">
@@ -96,12 +97,14 @@ export default async function RolePage({
               />
               <button className="button-secondary">Cari</button>
             </SearchForm>
+            {owner && <>
             <FormDialog title="Tambah role" trigger="+ Tambah role">
               <AccessRoleForm
                 allowedPermissions={owner ? undefined : actor.permissions}
                 allowedActions={owner ? undefined : actor.actionPermissions}
               />
             </FormDialog>
+            </>}
           </div>
         </div>
         <div className="overflow-x-auto">

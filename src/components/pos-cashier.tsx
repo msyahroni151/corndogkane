@@ -401,19 +401,9 @@ export function PosCashier({
   }
   return (
     <div className="space-y-3">
-      <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-3 text-xs text-emerald-800">
-        POS terhubung ke Monitoring Outlet. Harga mengikuti Setting Menu; bahan berkurang dari stok
-        outlet sesuai resep yang tersedia.
-      </div>
       {!outlets.length && (
         <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm">
           Belum ada outlet aktif sesuai jadwal Anda. Hubungi admin untuk memeriksa jadwal HR.
-        </p>
-      )}
-      {outlets.length > 0 && !crewId && (
-        <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm">
-          Petugas POS belum dapat ditentukan dari jadwal HR outlet ini. Periksa jadwal dan gunakan
-          akun crew yang bertugas sebelum mencatat transaksi.
         </p>
       )}
       <section aria-label="Informasi kasir" className="kane-outlet-bar panel">

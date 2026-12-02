@@ -1,4 +1,5 @@
 "use server";
+import { managementScope, canAssignEmployeeRole } from "@/lib/employee-management";
 import { revokeAuthentication } from "@/lib/auth-revocation";
 import {
   permissionActions,
@@ -27,6 +28,7 @@ function failure(error: unknown): FormState {
 }
 export async function saveAccessRole(_: FormState, form: FormData): Promise<FormState> {
   const actor = await requireAccess("role", form.get("id") ? "edit" : "create");
+  if (managementScope(actor) !== "ALL") return {error:"Pengaturan role hanya dapat dilakukan General Manager/Superadmin."};
   const get = (key: string) => String(form.get(key) || "").trim();
   try {
     const name = get("name").replace(/\s+/g, " ");
@@ -162,20 +164,16 @@ export async function saveLoginAccount(_: FormState, form: FormData): Promise<Fo
         const oldRole = old?.roleId
           ? await tx.accessRole.findUnique({ where: { id: old.roleId } })
           : null;
-        if (
-          actor.roleSystemKey !== "OWNER" &&
-          (!canManageRole(actor, role) || (oldRole && !canManageRole(actor, oldRole)))
-        )
-          invalid("Anda tidak diizinkan mengelola akun dengan hak akses ini. Hubungi Owner.");
         const employeeId = old ? old.employeeId : get("employeeId");
         if (!old && !employeeId) invalid("Pilih karyawan yang akan diberikan akun login.");
         const employee = employeeId
           ? await tx.employee.findUnique({
               where: { id: employeeId },
-              select: { id: true, fullName: true, active: true },
+              select: { id: true, fullName: true, active: true, department:true, position:true },
             })
           : null;
         if (employeeId && !employee) invalid("Karyawan tidak ditemukan.");
+        if (managementScope(actor)!=="ALL" && (!employee || !canAssignEmployeeRole(actor,role,employee) || (oldRole && !canAssignEmployeeRole(actor,oldRole,employee)))) invalid("HR hanya dapat membuat akun crew outlet atau gudang sesuai departemen dan jabatannya. Akun lain memerlukan General Manager/Superadmin.");
         if (active && employee && !employee.active)
           invalid("Karyawan resign/tidak aktif tidak dapat diberi akun aktif.");
         const ownerRole = await tx.accessRole.findUnique({ where: { systemKey: "OWNER" } });

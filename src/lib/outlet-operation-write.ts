@@ -128,7 +128,7 @@ export async function saveOutletOperation(
       crew.id !== existing?.crewId
     )
       throw new InputError(
-        "Pilih CREW OUTLET, CREW BACKUP, atau AREA SUPERVISOR yang memiliki kode nama" +
+        "Pilih CREW OUTLET, LEADER CREW, atau AREA SUPERVISOR yang memiliki kode nama" +
           (allowInactiveCrew ? "." : " dan masih aktif."),
       );
     const old = snapshotItems(existing?.items);

@@ -309,7 +309,7 @@ async function createOutletScheduleRows(
           invalid(
             regular
               ? "Jadwal periode reguler hanya berlaku untuk crew outlet reguler yang aktif."
-              : "Jadwal per outlet dan tanggal hanya berlaku untuk Crew Backup atau Area Supervisor yang aktif.",
+              : "Jadwal per outlet dan tanggal hanya berlaku untuk Leader Crew atau Area Supervisor yang aktif.",
           );
         const role = regular ? ("REGULER" as const) : ("BACKUP" as const);
         const gridAreaId = String(form.get("gridAreaId") || "");
@@ -458,7 +458,7 @@ async function createOutletScheduleRows(
   return {
     success: regular
       ? "Jadwal reguler berhasil dibuat sesuai outlet dan periode jaga."
-      : "Jadwal crew backup berhasil dibuat sesuai outlet dan tanggal jaga.",
+      : "Jadwal leader crew berhasil dibuat sesuai outlet dan tanggal jaga.",
   };
 }
 export async function updateSchedule(_: FormState, form: FormData): Promise<FormState> {

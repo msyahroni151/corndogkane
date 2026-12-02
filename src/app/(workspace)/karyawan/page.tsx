@@ -1,3 +1,5 @@
+import { managementScope, canOfferLoginRole } from "@/lib/employee-management";
+import { canManageRole, hasAction } from "@/lib/permission-actions";
 import SearchForm from "next/form";
 import { positionBadgeClass } from "@/lib/position-badge";
 import { SortableTable } from "@/components/sortable-table";
@@ -14,7 +16,8 @@ async function Content({
 }: {
   searchParams: Promise<{ q?: string; tersimpan?: string; tambah?: string }>;
 }) {
-  await requireAccess("karyawan");
+  const actor = await requireAccess("karyawan");
+  const accountRoles = hasAction(actor, "role", "create") ? (await getPrisma().accessRole.findMany({where:{active:true},orderBy:{name:"asc"}})).filter(r => canOfferLoginRole(actor,r)).map(r=>({id:r.id,name:r.name})) : [];
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
   const where = q
@@ -73,7 +76,7 @@ async function Content({
               initiallyOpen={params.tambah === "1"}
               cancelRoute={params.tambah === "1" ? "/karyawan" : undefined}
             >
-              <EmployeeForm />
+              <EmployeeForm accountRoles={accountRoles} management={managementScope(actor)} />
             </FormDialog>
             {q && (
               <Link href="/karyawan" className="button-secondary">

@@ -3,7 +3,7 @@ export const operationalRoles = ["REGULER", "BACKUP", "LEADER_SHIFT", "CREW_GUDA
 export type OperationalRole = (typeof operationalRoles)[number];
 export const roleLabels: Record<OperationalRole, string> = {
   REGULER: "Crew reguler",
-  BACKUP: "Crew backup",
+  BACKUP: "Leader crew",
   LEADER_SHIFT: "Leader gudang",
   CREW_GUDANG: "Crew gudang",
 };
@@ -14,7 +14,7 @@ export const roleColors: Record<OperationalRole, string> = {
   CREW_GUDANG: "#ffe4cd",
 };
 export function isBackupEmployee(employee: { position: string }) {
-  return ["CREW BACKUP", "AREA SUPERVISOR"].includes(employee.position.trim().toUpperCase());
+  return ["LEADER CREW", "CREW BACKUP", "AREA SUPERVISOR"].includes(employee.position.trim().toUpperCase());
 }
 export function employeeGroup(employee: {
   department: string;
@@ -27,7 +27,7 @@ export function employeeGroup(employee: {
   if (position === "AREA SUPERVISOR") return "outlet";
   if (
     (department.includes("OUTLET") || department === "OPERASIONAL") &&
-    ["CREW OUTLET", "CREW BACKUP"].includes(position)
+    ["CREW OUTLET", "LEADER CREW", "CREW BACKUP"].includes(position)
   )
     return "outlet";
   if (

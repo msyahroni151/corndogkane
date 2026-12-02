@@ -1,4 +1,9 @@
 "use server";
+import { canManageEmployee, canAssignEmployeeRole } from "@/lib/employee-management";
+import { hashPassword } from "@/lib/security";
+import { isValidNewPassword, passwordError } from "@/lib/password-policy";
+import { canManageRole } from "@/lib/permission-actions";
+import { rolePermissions } from "@/lib/permissions";
 import { revokeAuthentication } from "@/lib/auth-revocation";
 import { allocateBusinessId } from "@/lib/business-id";
 
@@ -26,7 +31,7 @@ function read(form: FormData) {
   if (!fullName || !department || !position)
     throw new Error("Nama lengkap, departemen, dan jabatan wajib diisi.");
   if (department === "OPERASIONAL OUTLET" && !outletPositions.includes(position as never))
-    throw new Error("Jabatan Operasional Outlet hanya Crew Outlet, Crew Backup, atau SPV.");
+    throw new Error("Jabatan Operasional Outlet hanya Crew Outlet, Leader Crew, atau SPV.");
   for (const [key, value] of form.entries())
     if (typeof value === "string" && value.length > (key === "notes" ? 2000 : 254))
       throw new Error("Isian terlalu panjang.");
@@ -126,6 +131,7 @@ export async function saveEmployee(_: FormState, form: FormData): Promise<FormSt
     return { error: (error as Error).message };
   }
   const existingId = String(form.get("existingId") || "");
+  if (!canManageEmployee(actor,data)) return {error:"HR hanya dapat mengelola Leader Crew, Crew Outlet, Leader Gudang, dan Crew Gudang pada departemen yang sesuai. Di luar itu memerlukan General Manager/Superadmin."};
   if (!departments.some((department) => department === data.department)) {
     if (!existingId) return { error: "Pilih departemen dari daftar yang tersedia." };
     const existing = await getPrisma().employee.findUnique({
@@ -135,12 +141,23 @@ export async function saveEmployee(_: FormState, form: FormData): Promise<FormSt
     if (!existing || existing.department !== data.department)
       return { error: "Pilih departemen dari daftar yang tersedia." };
   }
+  const createAccount = form.get("createAccount") === "yes";
+  if (createAccount) await requireAccess("role", "create");
+  const email = String(form.get("accountEmail") || "").trim().toLowerCase();
+  const password = String(form.get("accountPassword") || "");
+  const roleId = String(form.get("accountRoleId") || "");
+  if (createAccount && (existingId || !data.active)) return { error: "Akun baru hanya dapat dibuat untuk karyawan baru yang aktif." };
+  if (createAccount && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)) return { error: "Isi email login yang valid." };
+  if (createAccount && !isValidNewPassword(password)) return { error: passwordError };
+  if (createAccount && password !== form.get("accountConfirmation")) return { error: "Konfirmasi password belum sama." };
+  const passwordHash = createAccount ? await hashPassword(password) : null;
   try {
     if (existingId) {
       await getPrisma().$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(816031)`;
         await tx.$executeRaw`SELECT id FROM employees WHERE id=${existingId} FOR UPDATE`;
-        const current = await tx.employee.findUnique({ where: { id: existingId }, select: { activityStatus: true, updatedAt: true } });
+        const current = await tx.employee.findUnique({ where: { id: existingId }, select: { activityStatus: true, updatedAt: true, department:true, position:true } });
+        if (current && !canManageEmployee(actor,current)) {const error=new Error("Karyawan ini hanya dapat dikelola General Manager/Superadmin.");error.name="EmployeeAccessValidation";throw error;}
         if (current?.activityStatus === "BLACKLIST" && data.active && String(form.get("recordVersion") || "") !== current.updatedAt.toISOString()) {
           const error = new Error("Data blacklist sudah berubah. Muat ulang biodata sebelum mengaktifkan kembali karyawan.");
           error.name = "EmployeeAccessValidation";
@@ -153,20 +170,32 @@ export async function saveEmployee(_: FormState, form: FormData): Promise<FormSt
     } else {
       await getPrisma().$transaction(async (tx) => {
         const id = await allocateBusinessId(tx, "employee");
+        if (createAccount) {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(816031)`;
+          const role = await tx.accessRole.findUnique({ where: { id: roleId } });
+          if (!role?.active || !rolePermissions(role).length || !canAssignEmployeeRole(actor, role, data)) {
+            const error = new Error("Pilih role aktif yang boleh Anda kelola."); error.name = "EmployeeAccessValidation"; throw error;
+          }
+        }
         await tx.employee.create({ data: { id, ...data } });
+        if (createAccount) {
+          const account = await tx.user.create({ data: { name: data.fullName, employeeId: id, email, passwordHash: passwordHash!, roleId, active: true } });
+          await tx.securityEvent.create({ data: { userId: actor.id, action: "ACCOUNT_PASSWORD_SET", outcome: "SUCCESS", metadata: { accountId: account.id, roleId, active: true } } });
+        }
       });
     }
   } catch (error) {
     if (error instanceof Error && error.name === "EmployeeAccessValidation")
       return { error: error.message };
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002")
-      return { error: "ID, NIK, atau kode nama sudah digunakan. Periksa data karyawan yang ada." };
+      return { error: "Email login, ID, NIK, atau kode nama sudah digunakan. Periksa data yang ada." };
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025")
       return { error: "Data karyawan tidak ditemukan." };
     return { error: "Data belum tersimpan. Periksa koneksi database lalu coba lagi." };
   }
   revalidatePath("/karyawan");
   revalidatePath("/dashboard");
+  revalidatePath("/role");
   return { success: "Biodata berhasil disimpan." };
 }
 export async function blacklistEmployee(_: FormState, form: FormData): Promise<FormState> {
@@ -181,6 +210,7 @@ export async function blacklistEmployee(_: FormState, form: FormData): Promise<F
       const row = await tx.employee.findUnique({ where: { id } });
       const fail = (message: string): never => { const error = new Error(message); error.name = "EmployeeAccessValidation"; throw error; };
       if (!row) fail("Data karyawan tidak ditemukan.");
+      if (row && !canManageEmployee(actor,row)) fail("Karyawan ini hanya dapat dikelola General Manager/Superadmin.");
       if (row!.updatedAt.toISOString() !== version) fail("Data karyawan telah berubah. Muat ulang daftar lalu coba lagi.");
       await assertCanDeactivateEmployee(tx, id, actor.roleSystemKey);
       await tx.employee.update({ where: { id }, data: { activityStatus: "BLACKLIST", active: false } });

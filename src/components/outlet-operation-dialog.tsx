@@ -457,7 +457,7 @@ function OperationFields({
 
         {!loaded.employees.length && (
           <p className="operation-form-note">
-            Belum ada CREW OUTLET, CREW BACKUP, atau AREA SUPERVISOR yang aktif dan memiliki kode
+            Belum ada CREW OUTLET, LEADER CREW, atau AREA SUPERVISOR yang aktif dan memiliki kode
             nama.
           </p>
         )}

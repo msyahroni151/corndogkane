@@ -48,7 +48,7 @@ export default async function PayrollPage() {
                 "Periode",
                 "Unit dibayar / standby",
                 "Upah dasar",
-                "Tambahan / bonus",
+                "Tunjangan / bonus",
                 "Potongan",
                 "Gaji bersih",
                 "Status",
@@ -78,7 +78,7 @@ export default async function PayrollPage() {
                       <p key={l.date}>
                         {dateToDisplay(l.date)} · {l.outlet} · {l.validation}
                         <br />
-                        {l.units} × {rupiah(l.rate)} = {rupiah(l.base)}; backup {rupiah(l.backup)};
+                        {l.units} × {rupiah(l.rate)} = {rupiah(l.base)}; tunjangan jabatan {rupiah(l.backup)};
                         standby {rupiah(l.standby)}; sendiri {rupiah(l.solo)}; denda{" "}
                         {rupiah(l.fine)}
                       </p>

@@ -84,7 +84,7 @@ export async function GET(request: Request) {
         total: sale.total,
         received: sale.received,
         preview: false,
-        stockPending: sale.lines.filter((l) => !l.stockApplied).length,
+        stockPending: sale.lines.filter((l) => !l.stockApplied && l.pendingReason !== "NOT_TRACKED").length,
         items: sale.lines.map((l) => ({
           name: l.productName,
           quantity: l.quantity,

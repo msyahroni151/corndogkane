@@ -1,4 +1,6 @@
 "use client";
+import { crewJobs, managementJobs, jobLabel } from "@/lib/employee-management";
+import { passwordHint, passwordMinLength, passwordMaxLength } from "@/lib/password-policy";
 import { notifySuccess } from "@/components/notification-toasts";
 import { LocalInput } from "@/components/local-input";
 
@@ -13,9 +15,13 @@ import type { FormState } from "@/lib/form-state";
 export function EmployeeForm({
   values = {},
   id,
+  accountRoles = [],
+  management = "ALL",
 }: {
   values?: Record<string, string>;
   id?: string;
+  accountRoles?: {id:string;name:string}[];
+  management?: "ALL"|"CREW"|"NONE";
 }) {
   const [draft, setDraft] = useState<Record<string, string>>({
     ...values,
@@ -25,6 +31,11 @@ export function EmployeeForm({
     employeeType:
       values.employeeType || (values.employmentStatus === "PEGAWAI TETAP" ? "TETAP" : "HARIAN"),
   });
+  const [createAccount, setCreateAccount] = useState(false);
+  const [accountEmail, setAccountEmail] = useState("");
+  const [accountPassword, setAccountPassword] = useState("");
+  const [accountConfirmation, setAccountConfirmation] = useState("");
+  const [accountRoleId, setAccountRoleId] = useState("");
   const outletDailyRate = usesOutletDailyRate(draft);
   const [step, setStep] = useState(1);
   const formRef = useRef<HTMLFormElement>(null);
@@ -33,7 +44,12 @@ export function EmployeeForm({
     setDraft((previous) => ({ ...previous, [key]: value }));
   const router = useRouter();
   const closeDialog = useCloseFormDialog();
-  const [state, action, pending] = useActionState<FormState, FormData>(saveEmployee, {});
+  const [state, action, pending] = useActionState<FormState, FormData>(async (previous, form) => {
+    if (!id && createAccount) {
+      form.set("createAccount", "yes"); form.set("accountEmail", accountEmail); form.set("accountPassword", accountPassword); form.set("accountConfirmation", accountConfirmation); form.set("accountRoleId", accountRoleId);
+    }
+    return saveEmployee(previous, form);
+  }, {});
   const handledSuccess = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!state.success || handledSuccess.current === state.success) return;
@@ -78,6 +94,15 @@ export function EmployeeForm({
           placeholder="08xxxxxxxxxx"
         />
       </label>
+      {!id && accountRoles.length > 0 && <section className="space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4" aria-label="Akun login karyawan">
+        <label className="flex items-center gap-2 text-xs font-semibold"><input type="checkbox" checked={createAccount} onChange={e=>setCreateAccount(e.target.checked)} />Buat akun login karyawan</label>
+        {createAccount && <>
+          <label className="field">Email login *<input type="email" autoComplete="off" value={accountEmail} onChange={e=>setAccountEmail(e.target.value)} required maxLength={254} /></label>
+          <label className="field">Password *<input type="password" autoComplete="new-password" value={accountPassword} onChange={e=>setAccountPassword(e.target.value)} required minLength={passwordMinLength} maxLength={passwordMaxLength} /><span className="text-xs font-normal text-slate-500">{passwordHint}</span></label>
+          <label className="field">Konfirmasi password *<input type="password" autoComplete="new-password" value={accountConfirmation} onChange={e=>setAccountConfirmation(e.target.value)} required /></label>
+          <label className="field">Role akun *<select value={accountRoleId} onChange={e=>setAccountRoleId(e.target.value)} required><option value="">Pilih role...</option>{accountRoles.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select></label>
+        </>}
+      </section>}
       <fieldset>
         <legend className="mb-2 text-xs font-medium text-slate-600">Tipe Karyawan</legend>
         <div className="flex gap-2">
@@ -164,8 +189,8 @@ export function EmployeeForm({
           .filter((field) => field.key !== "fullName" && field.key !== "phone")
           .map((field) => {
             const options =
-              field.key === "position"
-                ? positionsForDepartment(draft.department || "")
+              field.key === "department" ? Object.keys(management === "CREW" ? crewJobs : managementJobs) : field.key === "position"
+                ? (management === "CREW" ? crewJobs : managementJobs)[draft.department || ""] || []
                 : "options" in field
                   ? field.options
                   : undefined;
@@ -196,8 +221,7 @@ export function EmployeeForm({
                           ...previous,
                           department: value,
                           position:
-                            value === "OPERASIONAL OUTLET" &&
-                            !positionsForDepartment(value).includes(previous.position as never)
+                            !((management === "CREW" ? crewJobs : managementJobs)[value] || []).includes(previous.position)
                               ? ""
                               : previous.position,
                         }));
@@ -207,14 +231,14 @@ export function EmployeeForm({
                   >
                     <option value="">Pilih…</option>
                     {(field.key === "department" ||
-                      (field.key === "position" && draft.department !== "OPERASIONAL OUTLET")) &&
+                      field.key === "position") &&
                       draft[field.key] &&
                       !options.some((option) => option === draft[field.key]) && (
                         <option value={draft[field.key]}>{draft[field.key]} (data lama)</option>
                       )}
                     {options.map((value) => (
                       <option key={value} value={value}>
-                        {field.key === "position" && value === "AREA SUPERVISOR" ? "SPV" : value}
+                        {field.key === "position" ? jobLabel(value) : value}
                       </option>
                     ))}
                   </select>

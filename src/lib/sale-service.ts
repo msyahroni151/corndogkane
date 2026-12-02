@@ -9,12 +9,14 @@ export async function postSale(
   actor: { id: string; name: string; canManage: boolean },
   input: SaleInput,
 ) {
+  // POS currently records revenue only; inventory commands remain separate.
+  const trackStock = input.source !== "POS";
   const requestHash = createHash("sha256")
     .update(JSON.stringify({ actorId: actor.id, ...input }))
     .digest("hex");
   const id = await db.$transaction(
     async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"inventory-write"}))`;
+      if (trackStock) await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"inventory-write"}))`;
       const prior = await tx.saleTransaction.findUnique({ where: { postingKey: input.key } });
       if (prior) {
         if (prior.requestHash !== requestHash)
@@ -143,9 +145,9 @@ export async function postSale(
       for (const line of input.items) {
         const product = products.find((p) => p.id === line.productId)!;
         const reason =
-          input.date < today ? "BACKDATED" : !product.recipe.length ? "NO_RECIPE" : null;
+          !trackStock ? "NOT_TRACKED" : input.date < today ? "BACKDATED" : !product.recipe.length ? "NO_RECIPE" : null;
         if (reason) complete = false;
-        for (const recipe of product.recipe) {
+        for (const recipe of trackStock ? product.recipe : []) {
           if (
             !recipe.ingredient.active ||
             !["RAW", "SUB", "FINISHED"].includes(recipe.ingredient.kind) ||
@@ -259,7 +261,7 @@ export async function postSale(
     total: sale.total,
     received: sale.received,
     preview: false,
-    stockPending: sale.lines.filter((l) => !l.stockApplied).length,
+    stockPending: sale.lines.filter((l) => !l.stockApplied && l.pendingReason !== "NOT_TRACKED").length,
     items: sale.lines.map((l) => ({
       name: l.productName,
       quantity: l.quantity,

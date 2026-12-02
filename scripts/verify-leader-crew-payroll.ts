@@ -1,0 +1,12 @@
+import assert from "node:assert/strict";
+import {isBackupEmployee,employeeGroup,roleLabels} from "../src/lib/placements";
+import {payrollLines,type PayrollDay} from "../src/lib/payroll";
+import {canImportOutletCrew} from "../src/lib/outlet-operations";
+import {canManageEmployee} from "../src/lib/employee-management";
+const leader={position:"LEADER CREW",department:"OPERASIONAL OUTLET",active:true,employeeCode:"QA"};
+assert.ok(isBackupEmployee(leader));assert.ok(isBackupEmployee({position:"CREW BACKUP"}));assert.ok(!isBackupEmployee({position:"CREW OUTLET"}));assert.equal(employeeGroup(leader),"outlet");assert.ok(canImportOutletCrew(leader));assert.ok(canManageEmployee({roleName:"Human Resource"},leader));assert.equal(roleLabels.BACKUP,"Leader crew");
+const day:PayrollDay={id:"QA",employeeId:"E",date:new Date("2026-12-01Z"),role:"BACKUP",status:"KERJA",shift:null,outletId:"O",outletName:"ANTAPANI",outletDailyRate:80000,location:null,startMinutes:720,endMinutes:1260,attendance:{status:"HADIR",checkInMinutes:720,checkOutMinutes:1260,checkInNextDay:false,checkOutNextDay:false}};
+const result=payrollLines([day,{...day,id:"S",status:"STANBY",attendance:null},{...day,id:"L",status:"LIBUR",attendance:null}],[],80000,30000,{});
+assert.deepEqual(result.map(r=>[r.base,r.backup,r.standby]),[[80000,30000,0],[0,0,50000],[0,0,0]]);
+const regular=payrollLines([{...day,role:"REGULER"},{...day,status:"STANBY",role:"REGULER",attendance:null}],[],80000,30000,{});assert.ok(regular.every(r=>r.backup===0&&r.standby===0));
+const oldRole=isBackupEmployee({position:"CREW BACKUP"})?"BACKUP":"REGULER",newRole=isBackupEmployee(leader)?"BACKUP":"REGULER";assert.deepEqual(payrollLines([{...day,role:oldRole}],[],80000,30000,{}),payrollLines([{...day,role:newRole}],[],80000,30000,{}));console.log("PASS: Leader Crew remains eligible for 30000 position allowance on worked days, 50000 standby only on standby days, no double payment, no allowance on leave or regular crew, old and new titles yield identical payroll.");

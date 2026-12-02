@@ -201,7 +201,7 @@ export function PlacementForm({
               </label>
             ) : (
               <p className="rounded-xl bg-blue-50 p-4 text-sm leading-6 text-blue-800">
-                Crew backup mengikuti area asal. Outlet harian akan diisi melalui jadwal, sehingga
+                Leader crew mengikuti area asal. Outlet harian akan diisi melalui jadwal, sehingga
                 outlet default dikosongkan.
               </p>
             )}

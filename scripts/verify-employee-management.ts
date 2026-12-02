@@ -1,0 +1,8 @@
+import assert from "node:assert/strict";
+import {canManageEmployee,canAssignEmployeeRole,managementScope,jobLabel} from "../src/lib/employee-management";
+import {isBackupEmployee} from "../src/lib/placements";
+const hr={roleName:"Human Resource",roleSystemKey:null},gm={roleName:"Owner",roleSystemKey:"OWNER"},other={roleName:"Finance",roleSystemKey:null};
+const allowed=[{department:"OPERASIONAL OUTLET",position:"LEADER CREW"},{department:"OPERASIONAL OUTLET",position:"CREW OUTLET"},{department:"GUDANG & PRODUKSI",position:"LEADER GUDANG"},{department:"GUDANG & PRODUKSI",position:"CREW GUDANG"}];
+for(const e of allowed){assert.ok(canManageEmployee(hr,e));assert.ok(canManageEmployee(gm,e));assert.ok(!canManageEmployee(other,e));}
+for(const e of [{department:"FINANCE & ACCOUNTING",position:"FINANCE & ACCOUNTING"},{department:"SUPERVISOR",position:"AREA SUPERVISOR"},{department:"OPERASIONAL OUTLET",position:"AREA SUPERVISOR"},{department:"GUDANG & PRODUKSI",position:"CREW OUTLET"}]){assert.ok(!canManageEmployee(hr,e));assert.ok(canManageEmployee(gm,e));}
+assert.ok(canAssignEmployeeRole(hr,{id:"ROLE-CREW-OUTLET"},allowed[0]));assert.ok(canAssignEmployeeRole(hr,{id:"ROLE-GUDANG"},allowed[2]));assert.ok(!canAssignEmployeeRole(hr,{id:"ROLE-GUDANG"},allowed[0]));assert.ok(!canAssignEmployeeRole(hr,{id:"ROLE-OWNER",systemKey:"OWNER"},allowed[0]));assert.ok(!canAssignEmployeeRole(hr,{id:"ROLE-FINANCE"},allowed[0]));assert.equal(managementScope({roleName:"General Manager"}),"NONE");assert.equal(jobLabel("CREW BACKUP"),"LEADER CREW");assert.ok(isBackupEmployee({position:"LEADER CREW"}));console.log("PASS: HR scope and role limits, full Superadmin access, Leader Crew retains backup payroll rules.");

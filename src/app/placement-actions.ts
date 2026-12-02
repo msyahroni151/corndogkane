@@ -77,7 +77,7 @@ export async function savePlacement(_: FormState, form: FormData): Promise<FormS
           if (role === "BACKUP") {
             if (outletId)
               reject(
-                "Crew backup tidak memakai outlet default. Outlet harian ditentukan pada jadwal.",
+                "Leader crew tidak memakai outlet default. Outlet harian ditentukan pada jadwal.",
               );
           } else {
             if (!outletId) reject("Pilih outlet default untuk crew reguler.");

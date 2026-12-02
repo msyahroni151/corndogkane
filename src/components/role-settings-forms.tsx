@@ -212,8 +212,10 @@ export function LoginAccountForm({
   values,
   employees,
   roles,
+  fixedEmployee,
 }: {
   values?: AccountValues;
+  fixedEmployee?: {id:string;name:string;active:boolean};
   employees: { id: string; name: string }[];
   roles: { id: string; name: string; active: boolean }[];
 }) {
@@ -237,6 +239,8 @@ export function LoginAccountForm({
           Karyawan *
           {values ? (
             <input readOnly value={values.name} />
+          ) : fixedEmployee ? (
+            <><input type="hidden" name="employeeId" value={fixedEmployee.id} /><input readOnly aria-label="Karyawan" value={fixedEmployee.name} /></>
           ) : (
             <select aria-label="Karyawan" name="employeeId" required defaultValue="">
               <option value="">Pilih karyawan…</option>
@@ -308,7 +312,7 @@ export function LoginAccountForm({
           <select
             aria-label="Status akun"
             name="active"
-            defaultValue={values?.active ? "true" : "false"}
+            defaultValue={(values?.active ?? fixedEmployee?.active ?? false) ? "true" : "false"}
           >
             <option value="false">Tidak aktif</option>
             <option value="true">Aktif</option>
@@ -321,9 +325,7 @@ export function LoginAccountForm({
       </fieldset>
       <Feedback error={state.error} />
       <div className="mt-6 flex justify-end gap-2">
-        <button type="button" className="button-secondary" disabled={pending} onClick={close}>
-          Batal
-        </button>
+        {close && <button type="button" className="button-secondary" disabled={pending} onClick={close}>Batal</button>}
         <button className="button-primary" disabled={pending}>
           {pending ? "Menyimpan…" : "Simpan akun"}
         </button>

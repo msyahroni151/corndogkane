@@ -245,7 +245,7 @@ export function PayrollForm({
                     ["Upah dasar", preview.basePay],
                     ...(preview.backupEligible
                       ? [
-                          ["Tambahan backup", preview.backup],
+                          ["Tunjangan jabatan", preview.backup],
                           ["Upah standby", preview.standby],
                         ]
                       : []),

@@ -168,7 +168,7 @@ function CreateScheduleForm({
         </label>
         {backup ? (
           <fieldset className="space-y-3">
-            <legend className="mb-3 text-sm font-semibold">Jadwal Crew Backup</legend>
+            <legend className="mb-3 text-sm font-semibold">Jadwal Leader Crew</legend>
             <input type="hidden" name="scheduleMode" value="backup" />
             {backupRows.map((row, index) => (
               <div key={row.key} className="flex items-end gap-2">

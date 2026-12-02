@@ -4,6 +4,7 @@ const colors: Record<string, string> = {
   "ADMIN OPERASIONAL MALAM": "border-lime-200 bg-lime-50 text-lime-800",
   "CREW OUTLET": "border-emerald-100 bg-emerald-50/60 text-emerald-800",
   "CREW BACKUP": "border-violet-200 bg-violet-50 text-violet-800",
+  "LEADER CREW": "border-violet-200 bg-violet-50 text-violet-800",
   "LEADER GUDANG": "border-amber-200 bg-amber-50 text-amber-800",
   "CREW GUDANG": "border-orange-200 bg-orange-50 text-orange-800",
   MANAJEMEN: "border-indigo-200 bg-indigo-50 text-indigo-800",

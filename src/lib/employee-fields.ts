@@ -1,4 +1,5 @@
 export const departments = [
+  "SUPERVISOR",
   "MANAJEMEN",
   "OPERASIONAL OUTLET",
   "GUDANG & PRODUKSI",
@@ -15,7 +16,7 @@ export const positions = [
   "AREA SUPERVISOR",
   "ADMIN OPERASIONAL MALAM",
   "CREW OUTLET",
-  "CREW BACKUP",
+  "LEADER CREW",
   "LEADER GUDANG",
   "CREW GUDANG",
   ...departments,
@@ -45,7 +46,7 @@ export function usesOutletDailyRate(employee: { position?: string | null }) {
   return employee.position?.trim().toUpperCase() === "CREW OUTLET";
 }
 
-export const outletPositions = ["CREW OUTLET", "CREW BACKUP", "AREA SUPERVISOR"] as const;
+export const outletPositions = ["CREW OUTLET", "LEADER CREW", "AREA SUPERVISOR"] as const;
 export function positionsForDepartment(department: string) {
   return department === "OPERASIONAL OUTLET" ? outletPositions : positions;
 }
