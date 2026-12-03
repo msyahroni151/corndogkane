@@ -52,7 +52,7 @@ async function Content() {
     {
       label: "Karyawan aktif",
       value: active,
-      detail: `${inactive} tidak aktif · ${blacklisted} blacklist`,
+      detail: `${inactive} resign · ${blacklisted} blacklist`,
       icon: "check",
     },
     {
@@ -131,11 +131,11 @@ async function Content() {
             </section>
             <section className="panel p-6">
               <h2 className="text-sm font-bold">Status karyawan</h2>
-              <p className="mt-1 text-xs text-slate-400">Proporsi aktif, tidak aktif, dan blacklist</p>
+              <p className="mt-1 text-xs text-slate-400">Proporsi aktif, resign, dan blacklist</p>
               <div className="my-7 flex justify-center">
                 <div
                   role="img"
-                  aria-label={`${active} aktif, ${inactive} tidak aktif, ${blacklisted} blacklist dari ${total} karyawan`}
+                  aria-label={`${active} aktif, ${inactive} resign, ${blacklisted} blacklist dari ${total} karyawan`}
                   className="flex h-40 w-40 items-center justify-center rounded-full"
                   style={{ background: `conic-gradient(#3b7557 0% ${activeShare}%, #dc2626 ${activeShare}% ${blacklistEnd}%, #edf2ed ${blacklistEnd}% 100%)` }}
                 >
@@ -152,7 +152,7 @@ async function Content() {
                 </div>
                 <div className="text-xs text-slate-500">
                   <span className="mr-2 inline-block h-2 w-2 rounded-full bg-slate-200" />
-                  Tidak aktif{" "}
+                  Resign{" "}
                   <strong className="float-right text-[#233d32]">{inactive}</strong>
                 </div>
                 <div className="text-xs text-slate-500">

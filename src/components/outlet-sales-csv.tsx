@@ -142,9 +142,9 @@ function ImportSalesCsv({ onSaved }: { onSaved: () => void }) {
       <p className="text-xs leading-5 text-slate-500">
         Status operasional: BUKA atau TUTUP. Untuk TUTUP, kosongkan crew dan isi penjualan nol;
         keterangan_operasional untuk alasan tutup. File lama dengan crew TUTUP tetap diterima.
-        Tanggal: YYYY-MM-DD atau DD/MM/YYYY. Nominal rupiah: 2500 atau 2.500. Isi harga lama bila
-        berbeda; harga kosong memakai harga rekap standar. Total penjualan dihitung dari jumlah ×
-        harga. Kolom total boleh dikosongkan atau diisi untuk dicocokkan.
+        Tanggal: YYYY-MM-DD atau DD/MM/YYYY. Nominal rupiah: 2500 atau 2.500. Saat revisi,
+        harga mengikuti rekap yang sudah tersimpan. Rekap baru memakai harga standar. Total omzet
+        boleh dikosongkan agar dihitung ulang dari jumlah terjual, atau diisi untuk dicocokkan.
       </p>
       <label className="field">
         File CSV *

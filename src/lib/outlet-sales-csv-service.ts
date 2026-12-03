@@ -170,6 +170,24 @@ export async function prepareSalesImport(
   const dailyStatuses = new Map(
     closures.map((r) => [r.outletId + "|" + r.date.toISOString().slice(0, 10), r]),
   );
+  const invalidPrices = new Set<number>();
+  for (const row of rows) {
+    if (!row.priceResolution) continue;
+    try {
+      const prior=existingByDay.get(row.outletId+"|"+row.date);
+      const original=prior?snapshotItems(prior.items):null;
+      if(original) for(const p of operationalProducts) {
+        if(!row.priceResolution.provided.includes(p.key)) row.unitPrices[p.key]=original[p.key].unitPrice;
+      }
+      row.totalGross=operationalProducts.reduce((sum,p)=>sum+row.quantities[p.key]*row.unitPrices[p.key],0);
+      if(!Number.isSafeInteger(row.totalGross)||row.totalGross>2000000000) throw Error("Total penjualan melebihi batas nominal.");
+      if(row.priceResolution.declared!==null && row.priceResolution.declared!==row.totalGross) throw Error("Total penjualan berbeda dari jumlah terjual × harga tersimpan. Perbarui atau kosongkan Total_Omzet agar dihitung ulang.");
+      if(row.qris+row.gofood+row.grabfood+row.shopeefood>row.totalGross) throw Error("Pembayaran non-tunai melebihi omzet.");
+    } catch(error) {
+      invalidPrices.add(row.row);
+      errors.push({row:row.row,message:error instanceof Error?error.message:"Harga rekap tidak valid."});
+    }
+  }
   const fresh: ResolvedSalesCsvRow[] = [];
   const revisions: { row: ResolvedSalesCsvRow; version: string; crewId: string }[] = [];
   const preview = rows
@@ -178,7 +196,9 @@ export async function prepareSalesImport(
       const prior = existingByDay.get(identity);
       const daily = dailyStatuses.get(identity);
       let status = "Dilewati: sudah tercatat";
-      if (!prior && !(daily && (daily.closed || row.operationalStatus === "TUTUP"))) {
+      if (invalidPrices.has(row.row)) {
+        status="Kesalahan: periksa jumlah dan omzet";
+      } else if (!prior && !(daily && (daily.closed || row.operationalStatus === "TUTUP"))) {
         fresh.push(row);
         status = "Baru";
       } else if (options.updateExisting) {

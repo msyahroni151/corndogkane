@@ -61,7 +61,8 @@ const salesExportColumns = [
   ["status_operasional", "status_operasional"],
   ["keterangan_operasional", "keterangan_operasional"],
 ] as const;
-export const salesExportHeaders = salesExportColumns.map(([label]) => label);
+const visibleSalesExportColumns = salesExportColumns.filter(([,key]) => !key.startsWith("harga_"));
+export const salesExportHeaders = visibleSalesExportColumns.map(([label]) => label);
 const salesImportAliases = new Map<string, string>([
   ...salesExportColumns.map(([label, key]): [string, string] => [label.toLowerCase(), key]),
   ["kode_outlet", "outlet"],
@@ -166,6 +167,7 @@ export type SalesCsvRow = {
   cashReceived: number | null;
   quantities: Record<string, number>;
   unitPrices: Record<string, number>;
+  priceResolution?: {provided:string[];declared:number|null};
   qris: number;
   gofood: number;
   grabfood: number;
@@ -189,7 +191,7 @@ export function parseSalesCsv(text: string, revisionMode = false) {
     throw Error("Kolom wajib belum ada: kode_name.");
   if (revisionMode)
     for (const [label, key] of salesExportColumns) {
-      if (["nama_outlet", "nama_crew", "total_penjualan"].includes(key)) continue;
+      if (key.startsWith("harga_") || ["nama_outlet", "nama_crew", "total_penjualan"].includes(key)) continue;
       if (!keys.includes(key))
         throw Error(`Kolom revisi belum ada: ${label}. Gunakan hasil Ekspor CSV.`);
     }
@@ -270,14 +272,16 @@ export function parseSalesCsv(text: string, revisionMode = false) {
           csvNumber(get("harga_" + p.key), "Harga " + p.label, 1000000000, p.price)!,
         ]),
       );
+      const providedPrices=operationalProducts.filter(p=>get("harga_"+p.key)!=="").map(p=>p.key);
+      const resolvePrices=revisionMode && providedPrices.length<operationalProducts.length;
       const totalGross = operationalProducts.reduce(
         (sum, p) => sum + quantities[p.key] * unitPrices[p.key],
         0,
       );
-      if (!Number.isSafeInteger(totalGross) || totalGross > 2000000000)
+      if (!resolvePrices && (!Number.isSafeInteger(totalGross) || totalGross > 2000000000))
         throw Error("Total penjualan melebihi batas nominal.");
       const declared = csvNumber(get("total_penjualan"), "Total penjualan", 2000000000, null);
-      if (declared !== null && declared !== totalGross)
+      if (!resolvePrices && declared !== null && declared !== totalGross)
         throw Error(
           "Total penjualan berbeda dari jumlah terjual × harga. Periksa jumlah dan harga satuan.",
         );
@@ -285,7 +289,7 @@ export function parseSalesCsv(text: string, revisionMode = false) {
         gofood = csvNumber(get("gofood"), "GoFood", 1000000000)!,
         grabfood = csvNumber(get("grabfood"), "GrabFood", 1000000000)!,
         shopeefood = csvNumber(get("shopeefood"), "ShopeeFood", 1000000000)!;
-      if (qris + gofood + grabfood + shopeefood > totalGross)
+      if (!resolvePrices && qris + gofood + grabfood + shopeefood > totalGross)
         throw Error("Pembayaran non-tunai melebihi omzet.");
       if (
         operationalStatus === "TUTUP" &&
@@ -320,6 +324,7 @@ export function parseSalesCsv(text: string, revisionMode = false) {
         cashReceived: csvNumber(get("setoran_tunai"), "Setoran tunai", 1000000000, null),
         quantities,
         unitPrices,
+        ...(resolvePrices ? {priceResolution:{provided:providedPrices,declared}} : {}),
         qris,
         gofood,
         grabfood,
@@ -336,7 +341,7 @@ export function salesCsvValues(row: Record<string, string | number | null | unde
   return csvHeaders.map((h) => row[h] ?? "");
 }
 export function salesExportValues(row: Record<string, string | number | null | undefined>) {
-  return salesExportColumns.map(([, key]) => row[key] ?? "");
+  return visibleSalesExportColumns.map(([, key]) => row[key] ?? "");
 }
 export function salesCsvTemplate() {
   return encodeCsv([salesExportHeaders]);

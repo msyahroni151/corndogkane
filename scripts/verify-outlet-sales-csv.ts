@@ -125,7 +125,8 @@ console.log(
 
 assert.equal(csvHeaders.length, 38);
 assert.deepEqual(readCsv(salesCsvTemplate()), [salesExportHeaders]);
-assert.equal(salesExportHeaders.length, 36);
+assert.equal(salesExportHeaders.length, 26);
+assert.ok(!salesExportHeaders.some(h=>/^harga_/i.test(h)));
 assert.deepEqual(salesExportHeaders.slice(0, 4), [
   "Tanggal",
   "Nama_Outlet",
@@ -184,5 +185,5 @@ for (const extra of [
 assert.equal(parseSalesCsv(make()).rows[0].operationalStatus, "BUKA");
 assert.ok(parseSalesCsv(make({ crew: "" })).errors.length);
 console.log(
-  "PASS: 36-column template, legacy references, and daily closure validation.",
+  "PASS: 26-column template without unit prices, legacy references, and daily closure validation.",
 );

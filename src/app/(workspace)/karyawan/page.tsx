@@ -67,6 +67,7 @@ async function Content({
               />
               <button className="button-secondary">Cari</button>
             </SearchForm>
+            {hasAction(actor, "karyawan", "export") && <a className="button-secondary" href={`/api/employees/export${q ? `?q=${encodeURIComponent(q)}` : ""}`} download>Ekspor Excel</a>}
             <FormDialog
               key={params.tambah || "closed"}
               title="Tambah Karyawan Baru"
