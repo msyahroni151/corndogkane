@@ -1,3 +1,4 @@
+import { usesPhotoAttendance } from "@/lib/photo-attendance";
 import { sealDescriptor, openDescriptor } from "@/lib/private-data";
 import { hasAction } from "@/lib/permission-actions";
 import { boundedJsonText, RequestBodyError } from "@/lib/request-body";
@@ -26,10 +27,11 @@ export async function POST(req: Request) {
       db = getPrisma(),
       account = await db.user.findUnique({
         where: { id: user.id },
-        select: { employee: { select: { id: true, active: true } } },
+        select: { employee: { select: { id: true, active: true, position: true } } },
       });
     const employee = account?.employee;
     if (!employee?.active) throw new PortalInputError("Akun belum terhubung ke karyawan aktif.");
+    if (usesPhotoAttendance(employee.position)) throw new PortalInputError("Gunakan absensi foto; pendaftaran dan verifikasi wajah tidak diperlukan.");
     if (body.step === "ENROLL") {
       if (body.consent !== true)
         throw new PortalInputError("Persetujuan penggunaan wajah diperlukan.");

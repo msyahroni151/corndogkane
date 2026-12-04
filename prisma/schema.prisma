@@ -869,9 +869,13 @@ model PortalCapture {
   kind String
   scheduleVersion String
   attendanceVersion String
-  facePhoto Bytes
+  facePhoto Bytes?
   cartPhoto Bytes
-  distance Float
+  distance Float?
+  method String @default("FACE")
+  latitude Float?
+  longitude Float?
+  locationAccuracy Float?
   capturedAt DateTime
   status String @default("PENDING")
   reviewedById String?

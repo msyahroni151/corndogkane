@@ -1,4 +1,4 @@
-import { requiresMfa } from "@/lib/mfa-policy";
+import { isCrewMfaExempt, mfaChallengeRequired } from "@/lib/mfa-policy";
 import { roleActionPermissions, hasAction, type PermissionAction } from "@/lib/permission-actions";
 import { hasPermission, rolePermissions, type PermissionKey } from "@/lib/permissions";
 import "server-only";
@@ -26,7 +26,7 @@ export const currentUser = cache(async function currentUser() {
           name: true,
           email: true,
           active: true,
-          employee: { select: { active: true } },
+          employee: { select: { active: true, position: true } },
           role: {
             select: {
               name: true,
@@ -46,7 +46,7 @@ export const currentUser = cache(async function currentUser() {
     !session.user.active ||
     !session.user.role?.active ||
     session.user.employee?.active === false ||
-    ((!!session.user.mfaCredential || (session.user.role && requiresMfa())) &&
+    (mfaChallengeRequired(session.user) &&
       !session.mfaVerifiedAt)
   )
     return null;
@@ -56,7 +56,8 @@ export const currentUser = cache(async function currentUser() {
     name: session.user.name,
     email: session.user.email,
     expiresAt: session.expiresAt.toISOString(),
-    mfaEnabled: !!session.user.mfaCredential,
+    mfaExempt: isCrewMfaExempt(session.user),
+    mfaEnabled: !isCrewMfaExempt(session.user) && !!session.user.mfaCredential,
     mfaVerifiedAt: session.mfaVerifiedAt?.toISOString() || null,
     actionPermissions: roleActionPermissions(session.user.role),
     roleName: session.user.role.name,

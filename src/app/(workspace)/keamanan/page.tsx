@@ -32,15 +32,17 @@ export default async function SecurityPage() {
       <section className="panel space-y-4 p-5">
         <h2 className="font-semibold">Verifikasi dua langkah</h2>
         <p>
-          {user.mfaEnabled
+          {user.mfaExempt
+            ? "Akun crew dan leader menggunakan email dan password. Autentikator tidak diperlukan."
+            : user.mfaEnabled
             ? "Aktif. Login memerlukan password dan kode authenticator atau kode pemulihan."
             : "Belum aktif. Tambahkan authenticator untuk melindungi akun Anda."}
         </p>
-        {!user.mfaEnabled && <MfaForm enroll />}
-        <p className="text-xs text-slate-500">
+        {!user.mfaExempt && !user.mfaEnabled && <MfaForm enroll />}
+        {!user.mfaExempt && <p className="text-xs text-slate-500">
           Simpan kode pemulihan terpisah dari perangkat authenticator. Jangan membagikan akun atau
           kode verifikasi.
-        </p>
+        </p>}
       </section>
       {owner && (
         <>

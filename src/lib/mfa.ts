@@ -1,4 +1,5 @@
 import "server-only";
+import { isCrewMfaExempt } from "@/lib/mfa-policy";
 import * as OTPAuth from "otpauth";
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { cookies, headers } from "next/headers";
@@ -73,7 +74,7 @@ export async function pendingMfa() {
   if (!token || !/^[a-f0-9]{64}$/.test(token)) return null;
   const c = await getPrisma().mfaChallenge.findUnique({
     where: { tokenHash: digest(token) },
-    include: { user: { include: { role: true, employee: { select: { active: true } } } } },
+    include: { user: { include: { role: true, employee: { select: { active: true, position: true } } } } },
   });
   if (
     !c ||
@@ -81,7 +82,8 @@ export async function pendingMfa() {
     (c.attempts >= 5 && !c.verifiedAt) ||
     !c.user.active ||
     !c.user.role?.active ||
-    c.user.employee?.active === false
+    c.user.employee?.active === false ||
+    isCrewMfaExempt(c.user)
   )
     return null;
   return c;

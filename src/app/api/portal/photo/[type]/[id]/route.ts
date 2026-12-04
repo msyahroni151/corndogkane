@@ -31,6 +31,7 @@ export async function GET(
   if (!record) return new Response(null, { status: 404 });
   const bytes =
     "photo" in record ? record.photo : type === "cart" ? record.cartPhoto : record.facePhoto;
+  if (!bytes) return new Response(null, { status: 404 });
   return new Response(new Uint8Array(openPrivate(bytes, "portal-photo", true)), {
     headers: {
       "Content-Type": "image/jpeg",

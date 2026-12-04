@@ -1,5 +1,5 @@
 "use server";
-import { requiresMfa } from "@/lib/mfa-policy";
+import { mfaChallengeRequired } from "@/lib/mfa-policy";
 import { beginMfa, cancelPendingMfa } from "@/lib/mfa";
 import { isValidNewPassword, passwordError } from "@/lib/password-policy";
 import { homeFor, rolePermissions } from "@/lib/permissions";
@@ -54,7 +54,7 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
     include: {
       role: true,
       mfaCredential: { select: { userId: true } },
-      employee: { select: { active: true } },
+      employee: { select: { active: true, position: true } },
     },
   });
   const valid = await verifyPassword(password, user?.passwordHash || "");
@@ -68,7 +68,7 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   const permissions = rolePermissions(user.role!);
   if (!permissions.length)
     return { error: "Role akun belum memiliki hak akses. Hubungi pengelola." };
-  if (user.mfaCredential || requiresMfa()) {
+  if (mfaChallengeRequired(user)) {
     await beginMfa(user.id);
     redirect("/verifikasi-keamanan");
   }

@@ -14,7 +14,7 @@ import { saveAccessRole, saveLoginAccount } from "@/app/role-actions";
 import { permissionMenus } from "@/lib/permissions";
 import { permissionActions, actionLabels, type ActionPermissions } from "@/lib/permission-actions";
 import type { FormState } from "@/lib/form-state";
-function useSettingsAction(save: typeof saveAccessRole) {
+function useSettingsAction(save: typeof saveAccessRole, successRoute?: string) {
   const [state, action, pending] = useActionState<FormState, FormData>(save, {});
   const close = useCloseFormDialog();
   const router = useRouter();
@@ -24,8 +24,9 @@ function useSettingsAction(save: typeof saveAccessRole) {
     handled.current = state.success;
     notifySuccess(state.success);
     close?.();
-    router.refresh();
-  }, [state.success, close, router]);
+    if (successRoute) router.push(successRoute);
+    else router.refresh();
+  }, [state.success, close, router, successRoute]);
   return { state, action, pending, close };
 }
 type RoleValues = {
@@ -213,13 +214,15 @@ export function LoginAccountForm({
   employees,
   roles,
   fixedEmployee,
+  successRoute,
 }: {
   values?: AccountValues;
+  successRoute?: string;
   fixedEmployee?: {id:string;name:string;active:boolean};
   employees: { id: string; name: string }[];
   roles: { id: string; name: string; active: boolean }[];
 }) {
-  const { state, action, pending, close } = useSettingsAction(saveLoginAccount);
+  const { state, action, pending, close } = useSettingsAction(saveLoginAccount, successRoute);
   return (
     <form
       action={action}

@@ -126,6 +126,7 @@ export async function finishMfaEnrollment() {
 export async function enrollOwnMfa(_: FormState, form: FormData): Promise<FormState> {
   const actor = await currentUser();
   if (!actor) return { error: "Masuk kembali." };
+  if (actor.mfaExempt) return { error: "Akun crew dan leader menggunakan email dan password tanpa autentikator." };
   if (!(await consumeLoginAttempt(actor.email, loginIpKey(await headers()))))
     return { error: "Terlalu banyak percobaan. Coba lagi setelah 15 menit." };
   const user = await getPrisma().user.findUnique({

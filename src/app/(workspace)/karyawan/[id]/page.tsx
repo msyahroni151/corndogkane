@@ -40,7 +40,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
     <EmployeeForm key={row.id} id={row.id} values={values} management={managementScope(actor)} />
     {canManageAccount && <section className="panel overflow-hidden" aria-label="Akun login karyawan">
       <div className="border-b border-slate-100 px-6 py-5"><h2 className="text-sm font-bold">Akun Login Karyawan</h2><p className="mt-1 text-xs text-slate-500">{account ? "Kelola email, role, dan password akun karyawan ini." : "Buat akun dengan email dan password untuk karyawan ini."}</p></div>
-      <LoginAccountForm key={account ? account.id+account.updatedAt.toISOString() : row.id} fixedEmployee={{id:row.id,name:row.fullName,active:row.active}} employees={[]} roles={roles} values={account ? {id:account.id,name:account.name,email:account.email,employeeId:account.employeeId,roleId:account.roleId,active:account.active,version:account.updatedAt.toISOString()} : undefined} />
+      <LoginAccountForm successRoute="/karyawan" key={row.id} fixedEmployee={{id:row.id,name:row.fullName,active:row.active}} employees={[]} roles={roles} values={account ? {id:account.id,name:account.name,email:account.email,employeeId:account.employeeId,roleId:account.roleId,active:account.active,version:account.updatedAt.toISOString()} : undefined} />
     </section>}
   </div>;
 }

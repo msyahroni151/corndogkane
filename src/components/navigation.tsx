@@ -27,6 +27,7 @@ export function Navigation({ permissions }: { permissions: string[] }) {
   const active = activeMainMenu(pathname);
   const [expanded, setExpanded] = useState(false);
   const allowed = (href: string) => {
+    if (href === "/portal-karyawan/persetujuan" && permissions.includes("portal-karyawan")) return true;
     const key = permissionForPath(href);
     return key ? permissions.includes(key) : false;
   };

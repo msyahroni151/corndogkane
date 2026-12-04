@@ -33,7 +33,7 @@ async function Content({
   const exportQuery = new URLSearchParams();
   if (q) exportQuery.set("q", q);
   if (status !== "ALL") exportQuery.set("status", status);
-  const [rows, count, groups] = await Promise.all([
+  const [rows, groups] = await Promise.all([
     getPrisma().employee.findMany({
       where,
       orderBy: { fullName: "asc" },
@@ -49,7 +49,6 @@ async function Content({
         updatedAt: true,
       },
     }),
-    getPrisma().employee.count({ where }),
     getPrisma().employee.groupBy({ by: ["active", "activityStatus"], where: searchWhere, _count: { _all: true } }),
   ]);
   const counts = { ALL: 0, AKTIF: 0, RESIGN: 0, BLACKLIST: 0 };
@@ -61,10 +60,16 @@ async function Content({
     <>
       <section className="panel mt-7 overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 p-5">
-          <p className="text-sm font-semibold">
-            {count} karyawan{count > 200 ? " · menampilkan 200 pertama" : ""}
-          </p>
-          <div className="flex max-w-full flex-wrap items-center justify-end gap-2">
+        <nav aria-label="Filter status karyawan" className="flex max-w-full flex-wrap items-center gap-x-2">
+          {(Object.keys(employeeStatusLabels) as (typeof status)[]).map(filter => (
+            <Link key={filter} href={filterUrl(filter)} prefetch={false} scroll={false} aria-current={status === filter ? "page" : undefined}
+              className={`inline-flex items-center gap-2 border-b-2 px-2 py-3 text-xs whitespace-nowrap ${status === filter ? "border-emerald-700 font-semibold text-emerald-900" : "border-transparent text-slate-600 hover:text-emerald-800"}`}>
+              {employeeStatusLabels[filter]}
+              <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-800">{counts[filter]}</span>
+            </Link>
+          ))}
+        </nav>
+          <div className="flex max-w-full flex-wrap items-center gap-2 sm:ml-auto sm:justify-end">
             <SearchForm
               action=""
               prefetch={false}
@@ -100,15 +105,7 @@ async function Content({
             )}
           </div>
         </div>
-        <nav aria-label="Filter status karyawan" className="flex flex-wrap gap-x-2 border-b border-slate-200 px-5">
-          {(Object.keys(employeeStatusLabels) as (typeof status)[]).map(filter => (
-            <Link key={filter} href={filterUrl(filter)} prefetch={false} scroll={false} aria-current={status === filter ? "page" : undefined}
-              className={`inline-flex items-center gap-2 border-b-2 px-2 py-3 text-xs whitespace-nowrap ${status === filter ? "border-emerald-700 font-semibold text-emerald-900" : "border-transparent text-slate-600 hover:text-emerald-800"}`}>
-              {employeeStatusLabels[filter]}
-              <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-800">{counts[filter]}</span>
-            </Link>
-          ))}
-        </nav>
+
         {rows.length ? (
           <div className="relative overflow-x-auto">
             <SortableTable key={status + "|" + q} className="w-full min-w-[720px] text-left text-xs">

@@ -1,3 +1,5 @@
+import { usesPhotoAttendance } from "@/lib/photo-attendance";
+import { PortalPhotoAttendance } from "@/components/portal-photo-attendance";
 import { isWorkingSchedule } from "@/lib/schedules";
 import SearchForm from "next/form";
 import Link from "next/link";
@@ -118,7 +120,7 @@ export default async function Page({
     notFound();
   const canReview = hasPermission(user, "portal-review"),
     canPreview = user.roleSystemKey === "OWNER";
-  if (tab === "persetujuan" ? !canReview : !hasPermission(user, "portal-karyawan"))
+  if (tab === "persetujuan" ? !canReview && !hasPermission(user, "portal-karyawan") : !hasPermission(user, "portal-karyawan"))
     return <div className="panel p-6">Anda tidak memiliki akses ke bagian ini.</div>;
   const db = getPrisma(),
     today = todayWib();
@@ -203,8 +205,8 @@ export default async function Page({
       )}
     </>
   );
-  if (tab === "persetujuan") {
-    const [faces, leaves, captures] = await Promise.all([
+  if (tab === "persetujuan" && canReview) {
+    const [faces, leaves, captures, photoCaptures] = await Promise.all([
       db.portalFace.findMany({
         where: { status: "PENDING" },
         select: {
@@ -234,6 +236,12 @@ export default async function Page({
         },
         orderBy: { capturedAt: "asc" },
         take: 50,
+      }),
+      db.portalCapture.findMany({
+        where: { method: "PHOTO" },
+        select: { id: true, kind: true, capturedAt: true, latitude: true, longitude: true, locationAccuracy: true,
+          employee: { select: { fullName: true } }, schedule: { select: { outletName: true, location: true } } },
+        orderBy: { capturedAt: "desc" }, take: 50,
       }),
     ]);
     return (
@@ -340,6 +348,14 @@ export default async function Page({
           </div>
         </section>
         <section className="space-y-3">
+          <h2 className="text-lg font-bold">Absensi Foto Tercatat Otomatis</h2>
+          <Table heads={["Karyawan", "Lokasi kerja", "Waktu WIB", "Jenis", "Bukti"]} empty="Belum ada absensi foto."
+            rows={photoCaptures.map(c => [c.employee.fullName, c.schedule.outletName || c.schedule.location || "Gudang",
+              c.capturedAt.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }), c.kind === "IN" ? "Masuk" : "Pulang",
+              <PhotoLink key={c.id} type="cart" id={c.id} label="Lihat foto & GPS" />])} />
+          <p className="text-xs text-slate-500">50 bukti terbaru. Jam langsung masuk ke rekap absensi; koreksi dilakukan HR melalui menu Absensi.</p>
+        </section>
+        <section className="space-y-3">
           <h2 className="text-lg font-bold">Pengajuan Cuti & Izin</h2>
           <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
             Persetujuan cuti/libur mengubah jadwal yang sudah ada menjadi LIBUR. Izin/sakit mencatat
@@ -442,6 +458,7 @@ export default async function Page({
         scheduleId: true,
         kind: true,
         capturedAt: true,
+        method: true,
         status: true,
         decisionNotes: true,
       },
@@ -540,6 +557,31 @@ export default async function Page({
       ])}
     />
   );
+  if (tab === "persetujuan") {
+    const loans = money.filter(m => m.kind === "LOAN");
+    const requests = [...loans, ...leaves, ...captures];
+    return <div className="space-y-5">
+      {header}
+      <div><h2 className="text-lg font-bold">Status pengajuan saya</h2><p className="mt-1 text-sm text-slate-500">Pantau keputusan pengajuan pribadi Anda. Persetujuan diproses oleh petugas yang berwenang.</p></div>
+      <div className="grid gap-3 sm:grid-cols-3">
+        <Stat label="Menunggu persetujuan" value={String(requests.filter(r => r.status === "PENDING").length)} note="Pengajuan yang ditampilkan" icon="calendar" />
+        <Stat label="Disetujui / tercatat" value={String(requests.filter(r => r.status === "APPROVED").length)} note="Pengajuan yang ditampilkan" icon="check" />
+        <Stat label="Ditolak" value={String(requests.filter(r => r.status === "REJECTED").length)} note="Periksa catatan petugas" icon="shield" />
+      </div>
+      <h2 className="font-bold">Pengajuan kasbon</h2>
+      <Table heads={["Tanggal", "Nominal", "Keperluan", "Status", "Catatan petugas"]} empty="Belum ada pengajuan kasbon."
+        rows={loans.map(m => [displayDate(m.date), rupiah(m.amount), m.notes, <Badge key={m.id} status={m.status} />, m.decisionNotes || "-"])} />
+      <h2 className="font-bold">Pengajuan cuti &amp; izin</h2>
+      <Table heads={["Jenis", "Periode", "Alasan", "Status", "Catatan petugas"]} empty="Belum ada pengajuan cuti atau izin."
+        rows={leaves.map(l => [leaveKinds[l.kind], displayDate(l.startDate) + " – " + displayDate(l.endDate), l.reason, <Badge key={l.id} status={l.status} />, l.decisionNotes || "-"])} />
+      <h2 className="font-bold">Status bukti absensi</h2>
+      {monthFilter}
+      <Table heads={["Waktu WIB", "Jenis", "Status", "Bukti", "Catatan petugas"]} empty="Belum ada bukti absensi pada periode ini."
+        rows={captures.map(c => [c.capturedAt.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }), c.kind === "IN" ? "Masuk" : "Pulang",
+          c.method === "PHOTO" && c.status === "APPROVED" ? "Tercatat otomatis" : <Badge key={c.id} status={c.status} />,
+          <PhotoLink key={c.id} type="cart" id={c.id} label="Lihat bukti" />, c.decisionNotes || "-"])} />
+    </div>;
+  }
   return (
     <div className="space-y-5">
       {header}
@@ -639,7 +681,7 @@ export default async function Page({
                 <strong>{leaves.filter((l) => l.status === "PENDING").length}</strong>
               </p>
               <p className="text-sm">
-                Wajah: <strong>{face ? portalStatuses[face.status] : "Belum didaftarkan"}</strong>
+                {usesPhotoAttendance(employee.position) ? <>Absensi: <strong>Foto &amp; lokasi GPS</strong></> : <>Wajah: <strong>{face ? portalStatuses[face.status] : "Belum didaftarkan"}</strong></>}
               </p>
               <div className="flex flex-wrap gap-3">
                 <Link className="button-secondary" href={link("kasbon")}>
@@ -807,8 +849,8 @@ export default async function Page({
       )}
       {tab === "absensi" && (
         <>
-          {!preview && <PortalCamera faceStatus={face?.status || null} schedules={cameraOptions} />}{" "}
-          {face?.decisionNotes && (
+          {!preview && (usesPhotoAttendance(employee.position) ? <PortalPhotoAttendance schedules={cameraOptions} /> : <PortalCamera faceStatus={face?.status || null} schedules={cameraOptions} />)}
+          {!usesPhotoAttendance(employee.position) && face?.decisionNotes && (
             <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
               Catatan pendaftaran wajah: {face.decisionNotes}
             </p>
@@ -839,7 +881,7 @@ export default async function Page({
                   ? s.status
                   : s.attendance
                     ? attendanceLabels[s.attendance.status]
-                    : "Belum disetujui / diisi",
+                    : "Belum diisi",
               ];
             })}
           />
@@ -852,8 +894,8 @@ export default async function Page({
               c.kind === "IN" ? "Masuk" : "Pulang",
               <Badge key="status" status={c.status} />,
               <div key="photos" className="flex gap-3">
-                <PhotoLink type="selfie" id={c.id} label="Wajah" />
-                <PhotoLink type="cart" id={c.id} label="Area kerja" />
+                {c.method !== "PHOTO" && <PhotoLink type="selfie" id={c.id} label="Wajah" />}
+                <PhotoLink type="cart" id={c.id} label={c.method === "PHOTO" ? "Foto & GPS" : "Area kerja"} />
               </div>,
               c.decisionNotes || "-",
             ])}
