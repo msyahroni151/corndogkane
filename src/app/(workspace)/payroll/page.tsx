@@ -4,7 +4,7 @@ import { APP_TIME_ZONE, dateToDisplay } from "@/lib/local-date";
 import { displayDate } from "@/lib/placements";
 import { requireAccess } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
-import { payrollStatuses, type PayLine } from "@/lib/payroll";
+import { payrollStatuses, payrollWageRows, type PayLine } from "@/lib/payroll";
 import { rupiah } from "@/lib/money";
 import { FormDialog } from "@/components/form-dialog";
 import { PayrollForm } from "@/components/payroll-form";
@@ -15,7 +15,7 @@ export default async function PayrollPage() {
     db.employee.findMany({
       where: { active: true },
       orderBy: { fullName: "asc" },
-      select: { id: true, fullName: true, employeeCode: true },
+      select: { id: true, fullName: true, employeeCode: true, isTrainee:true },
     }),
     db.payroll.findMany({
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
@@ -35,7 +35,7 @@ export default async function PayrollPage() {
         createAction={
           <FormDialog title="Hitung payroll" trigger="+ Buat Payroll" wide>
             <PayrollForm
-              employees={employees.map((e) => ({ id: e.id, name: e.employeeCode || e.fullName }))}
+              employees={employees.map((e) => ({ id: e.id, name: (e.employeeCode || e.fullName) + (e.isTrainee ? " [Training]" : "") }))}
               today={today}
             />
           </FormDialog>
@@ -47,7 +47,7 @@ export default async function PayrollPage() {
                 "ID / Karyawan",
                 "Periode",
                 "Unit dibayar / standby",
-                "Upah dasar",
+                "Upah",
                 "Tunjangan / bonus",
                 "Potongan",
                 "Gaji bersih",
@@ -84,10 +84,9 @@ export default async function PayrollPage() {
                       </p>
                     ))}
                     <p>
-                      Bonus ledger: {rupiah(p.bonusPaid)}
+                      Bonus omset: {rupiah(p.bonusPaid)}
                       <br />
-                      Kasbon: {rupiah(p.loanDeduction)}
-                      <br />
+                      {(!(p.details as unknown as PayLine[]).some(l => l.trainingMode) || p.loanDeduction > 0) && <>Kasbon: {rupiah(p.loanDeduction)}<br /></>}
                       Selisih setoran: {rupiah(p.settlementDeduction)}
                       <br />
                       Telat: {rupiah(p.lateDeduction)}
@@ -106,7 +105,7 @@ export default async function PayrollPage() {
               <td className="p-4" data-sort-value={p.paidUnits}>
                 {p.paidUnits} / {p.standbyDays}
               </td>
-              <td className="p-4 whitespace-nowrap">{rupiah(p.basePay)}</td>
+              <td className="p-4" data-sort-value={p.basePay}>{payrollWageRows(p.details as unknown as PayLine[], p.basePay).map(([label,value]) => <p key={label} className="mb-1 whitespace-nowrap"><span className="block text-[10px] text-slate-500">{label}</span>{rupiah(value)}</p>)}</td>
               <td className="p-4 whitespace-nowrap">
                 {rupiah(p.backupPay + p.standbyPay + p.warehouseBonus + p.bonusPaid)}
               </td>

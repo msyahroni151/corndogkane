@@ -13,7 +13,6 @@ import { OutletOperationDialog } from "@/components/outlet-operation-dialog";
 import { LocalInput } from "@/components/local-input";
 import { APP_TIME_ZONE, dateToDisplay } from "@/lib/local-date";
 import { UiIcon } from "@/components/ui-icon";
-import { OutletOwnershipBadge } from "@/components/outlet-ownership-badge";
 import { outletDays, type OutletHours } from "@/lib/outlet-settings";
 import "./outlet-monitoring.css";
 
@@ -416,7 +415,6 @@ export function OutletMonitoringCards({
                   </span>
                   <div className="monitor-outlet-name">
                     <h2>{outlet.name}</h2>
-                    <div className="mt-1"><OutletOwnershipBadge value={outlet.ownershipType} /></div>
                     <p>{outlet.areaName}</p>
                   </div>
                   <span
@@ -468,15 +466,24 @@ export function OutletMonitoringCards({
                     ["CASH", "cash"],
                     ["QRIS", "qris"],
                     ["ONLINE FOOD", "online"],
+                    ["CASH DITERIMA", "cashReceived"],
                   ].map(([label, field]) => (
                     <div key={label}>
                       <span>{label}</span>
                       <strong>
                         {values[outlet.id] &&
-                        !(field === "cash" && values[outlet.id].cashKnown === false)
-                          ? rupiah(values[outlet.id][field as "cash" | "qris" | "online"])
+                        !(field === "cash" && values[outlet.id].cashKnown === false) &&
+                        !(field === "cashReceived" && (values[outlet.id].cashReceivedDays ?? 0) === 0)
+                          ? rupiah(values[outlet.id][field as "cash" | "qris" | "online" | "cashReceived"] ?? 0)
                           : "—"}
                       </strong>
+                      {field === "cashReceived" &&
+                        (values[outlet.id]?.cashReceivedDays ?? 0) > 0 &&
+                        (values[outlet.id]?.cashReceivedDays ?? 0) < (values[outlet.id]?.days ?? 0) && (
+                          <small className="monitor-received-note">
+                            Terisi {values[outlet.id].cashReceivedDays} dari {values[outlet.id].days} rekap
+                          </small>
+                        )}
                     </div>
                   ))}
                 </div>

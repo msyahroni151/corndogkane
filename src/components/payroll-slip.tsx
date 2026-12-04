@@ -5,7 +5,7 @@ import { MoneySlipPrint } from "@/components/money-slip-print";
 import { slipDate } from "@/components/money-slip";
 import { employeeGroup, isBackupEmployee } from "@/lib/placements";
 import { rupiah } from "@/lib/money";
-import { payrollStatuses } from "@/lib/payroll";
+import { payrollStatuses, payrollWageRows, type PayLine } from "@/lib/payroll";
 import "./money-slip.css";
 import "./payroll-slip.css";
 
@@ -71,21 +71,22 @@ export function PayrollSlip({
   const warehouse = employeeGroup({ ...employee, active: true }) === "warehouse";
   const backup = isBackupEmployee(employee) || position === "LEADER AREA";
   const period = `${slipDate.format(payroll.startDate)} s.d. ${slipDate.format(payroll.endDate)}`;
-  const earnings: Amount[] = [["Total Upah Dasar", payroll.basePay]];
+  const wageRows = payrollWageRows(payroll.details as unknown as PayLine[], payroll.basePay);
+  const training = wageRows.some(([label]) => label.startsWith("Upah training")) || position === "CREW TRAINING";
+  const earnings: Amount[] = wageRows.map(([label, value]) => [label === "Upah dasar" ? "Total Upah Dasar" : label, value]);
   if (backup || payroll.backupPay !== 0) earnings.push(["Tunjangan Jabatan", payroll.backupPay]);
   if (backup || payroll.standbyPay !== 0) earnings.push(["Upah Standby", payroll.standbyPay]);
   if (warehouse || payroll.warehouseBonus !== 0)
     earnings.push(["Bonus Jaga Sendiri", payroll.warehouseBonus]);
   if (!warehouse || payroll.bonusPaid !== 0)
-    earnings.push(["Bonus Omzet Dibayarkan", payroll.bonusPaid]);
+    earnings.push(["Bonus omset", payroll.bonusPaid]);
 
   const deductions: Amount[] = [["Denda Keterlambatan", payroll.lateDeduction]];
   if (!warehouse || payroll.settlementDeduction !== 0)
-    deductions.push(["Potongan Kekurangan Setoran", payroll.settlementDeduction]);
-  deductions.push(
-    ["Potongan Kasbon", payroll.loanDeduction],
-    ["Potongan Lain", payroll.otherDeduction],
-  );
+    deductions.push(["Selisih setoran", payroll.settlementDeduction]);
+  // Historical paid deductions remain visible; new training payroll never deducts loans.
+  if (!training || payroll.loanDeduction !== 0) deductions.push(["Potongan Kasbon", payroll.loanDeduction]);
+  deductions.push(["Potongan Lain", payroll.otherDeduction]);
 
   const attendance: Detail[] = [
     ["ID Karyawan", payroll.employeeId],

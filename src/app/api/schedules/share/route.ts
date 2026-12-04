@@ -53,6 +53,8 @@ export async function GET(request: Request) {
       select: {
         id: true,
         employeeId: true,
+        trainingMode: true,
+        trainingLeader: {select:{employeeCode:true,fullName:true}},
         employeeName: true,
         date: true,
         role: true,
@@ -100,6 +102,8 @@ export async function GET(request: Request) {
         name: r.employeeName,
         date: r.date.toISOString().slice(0, 10),
         role: r.role,
+        trainingMode:r.trainingMode,
+        trainingLeaderName:r.trainingLeader?.employeeCode || r.trainingLeader?.fullName,
         status: r.status,
         outletId: r.outletId,
         outletName: r.outletName,

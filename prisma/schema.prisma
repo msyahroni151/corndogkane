@@ -10,6 +10,9 @@ datasource db {
 
 // Fondasi biodata karyawan. ID dari spreadsheet akan dipertahankan saat impor.
 model Employee {
+  // Training participants share attendance/payroll identity, but are excluded from contracted employee data.
+  isTrainee Boolean @default(false)
+  supervisedTrainingSchedules Schedule[] @relation("TrainingLeader")
   sales SaleTransaction[]
   portalLeaves PortalLeave[]
   portalFace PortalFace?
@@ -225,6 +228,9 @@ enum WarehouseShift {
 }
 
 model Schedule {
+  trainingMode String? @db.VarChar(20)
+  trainingLeaderId String?
+  trainingLeader Employee? @relation("TrainingLeader", fields: [trainingLeaderId], references: [id], onDelete: Restrict)
   portalCaptures PortalCapture[]
   outletDailyRate Int?
   attendance      Attendance?
@@ -251,6 +257,7 @@ model Schedule {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
 
+  @@index([trainingLeaderId, date])
   @@unique([employeeId, date])
   @@index([date, status])
   @@map("schedules")

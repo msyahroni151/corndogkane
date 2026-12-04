@@ -1,6 +1,8 @@
+import { trainingRate } from "@/lib/training";
 import { attendanceSummary } from "@/lib/attendance";
 import { isWarehouse } from "@/lib/schedules";
 export type PayrollDay = {
+  trainingMode?: string | null;
   id: string;
   employeeId: string;
   date: Date;
@@ -23,6 +25,7 @@ export type PayrollDay = {
   } | null;
 };
 export type PayLine = {
+  trainingMode?: string;
   date: string;
   outlet: string;
   outletId?: string | null;
@@ -45,8 +48,8 @@ export function payrollLines(
   return days.map((day): PayLine => {
     const date = day.date.toISOString().slice(0, 10),
       summary = attendanceSummary(day, day.attendance);
-    let rate = isWarehouse(day.role) ? 80000 : (day.outletDailyRate ?? dailyRate);
-    if (summary.paidUnits && !isWarehouse(day.role)) {
+    let rate = trainingRate(day.trainingMode, isWarehouse(day.role) ? 80000 : (day.outletDailyRate ?? dailyRate));
+    if (summary.paidUnits && !isWarehouse(day.role) && day.trainingMode !== "WITH_LEADER") {
       if (day.outletName?.trim().toUpperCase() === "CIJERAH" && date >= "2026-10-01") {
         if (!Object.hasOwn(sales, date))
           throw Error(
@@ -80,6 +83,7 @@ export function payrollLines(
       if (!otherPresent) solo = 20000;
     }
     return {
+      ...(day.trainingMode ? { trainingMode: day.trainingMode } : {}),
       date,
       outletId: day.outletId ?? null,
       outlet: day.outletName || day.location || "—",
@@ -95,3 +99,14 @@ export function payrollLines(
   });
 }
 export const payrollStatuses = { DRAFT: "Draft", PAID: "Sudah dibayar", CANCELLED: "Dibatalkan" };
+
+export function payrollWageRows(lines: Pick<PayLine, "base" | "trainingMode">[], total: number): [string, number][] {
+  if (!lines.some(line => line.trainingMode)) return [["Upah dasar", total]];
+  const leader = lines.filter(line => line.trainingMode === "WITH_LEADER").reduce((sum, line) => sum + line.base, 0);
+  const independent = lines.filter(line => line.trainingMode === "INDEPENDENT").reduce((sum, line) => sum + line.base, 0);
+  return [
+    ["Upah training dengan leader", leader],
+    ["Upah training mandiri", independent],
+    ...(total > leader + independent ? [["Upah dasar", total - leader - independent] as [string, number]] : []),
+  ];
+}

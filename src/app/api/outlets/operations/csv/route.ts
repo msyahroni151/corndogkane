@@ -52,6 +52,7 @@ export async function GET(request: Request) {
         select: {
           id: true,
           employeeCode: true,
+        isTrainee: true,
           fullName: true,
           active: true,
           position: true,

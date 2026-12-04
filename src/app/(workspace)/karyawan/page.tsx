@@ -20,13 +20,13 @@ async function Content({
   const accountRoles = hasAction(actor, "role", "create") ? (await getPrisma().accessRole.findMany({where:{active:true},orderBy:{name:"asc"}})).filter(r => canOfferLoginRole(actor,r)).map(r=>({id:r.id,name:r.name})) : [];
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
-  const where = q
+  const where = {isTrainee:false, ...(q
     ? {
         OR: ["id", "fullName", "employeeCode", "department"].map((key) => ({
           [key]: { contains: q, mode: "insensitive" as const },
         })),
       }
-    : {};
+    : {})};
   const [rows, count] = await Promise.all([
     getPrisma().employee.findMany({
       where,

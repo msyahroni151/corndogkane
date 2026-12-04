@@ -223,7 +223,7 @@
 }
 .monitor-payments {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   border: 1px solid #dfe8e2;
   border-radius: 9px;
   overflow: hidden;
@@ -231,8 +231,24 @@
 .monitor-payments > div {
   padding: 9px 8px;
 }
-.monitor-payments > div + div {
+.monitor-payments > div:nth-child(even) {
   border-left: 1px solid #dfe8e2;
+}
+.monitor-payments > div:nth-child(n + 3) {
+  border-top: 1px solid #dfe8e2;
+}
+.monitor-payments > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.monitor-payments > div:last-child {
+  background: #f0f8f2;
+}
+.monitor-received-note {
+  display: block;
+  margin-top: 4px;
+  font-size: 9px;
+  color: #697e70;
 }
 .monitor-payments span {
   font-size: 9px;

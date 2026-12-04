@@ -156,7 +156,7 @@ export async function saveEmployee(_: FormState, form: FormData): Promise<FormSt
       await getPrisma().$transaction(async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(816031)`;
         await tx.$executeRaw`SELECT id FROM employees WHERE id=${existingId} FOR UPDATE`;
-        const current = await tx.employee.findUnique({ where: { id: existingId }, select: { activityStatus: true, updatedAt: true, department:true, position:true } });
+        const current = await tx.employee.findUnique({ where: { id: existingId }, select: { activityStatus: true, updatedAt: true, department:true, position:true, isTrainee:true } });
         if (current && !canManageEmployee(actor,current)) {const error=new Error("Karyawan ini hanya dapat dikelola General Manager/Superadmin.");error.name="EmployeeAccessValidation";throw error;}
         if (current?.activityStatus === "BLACKLIST" && data.active && String(form.get("recordVersion") || "") !== current.updatedAt.toISOString()) {
           const error = new Error("Data blacklist sudah berubah. Muat ulang biodata sebelum mengaktifkan kembali karyawan.");

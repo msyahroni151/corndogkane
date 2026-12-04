@@ -169,9 +169,10 @@ export async function saveLoginAccount(_: FormState, form: FormData): Promise<Fo
         const employee = employeeId
           ? await tx.employee.findUnique({
               where: { id: employeeId },
-              select: { id: true, fullName: true, active: true, department:true, position:true },
+              select: { id: true, fullName: true, active: true, department:true, position:true, isTrainee:true },
             })
           : null;
+        if (employee?.isTrainee) invalid("Peserta training belum dapat dibuatkan akun karyawan kontrak.");
         if (employeeId && !employee) invalid("Karyawan tidak ditemukan.");
         if (managementScope(actor)!=="ALL" && (!employee || !canAssignEmployeeRole(actor,role,employee) || (oldRole && !canAssignEmployeeRole(actor,oldRole,employee)))) invalid("HR hanya dapat membuat akun crew outlet atau gudang sesuai departemen dan jabatannya. Akun lain memerlukan General Manager/Superadmin.");
         if (active && employee && !employee.active)

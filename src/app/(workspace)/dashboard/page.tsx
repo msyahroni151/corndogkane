@@ -11,15 +11,16 @@ async function Content() {
   const today = new Date(todayWib() + "T00:00:00Z");
   const [statusGroups, departments, outlets, areas, placements, recent, employees] =
     await Promise.all([
-      db.employee.groupBy({ by: ["active", "activityStatus"], _count: { _all: true } }),
-      db.employee.groupBy({ by: ["department"], _count: true, orderBy: { department: "asc" } }),
+      db.employee.groupBy({ where:{isTrainee:false}, by: ["active", "activityStatus"], _count: { _all: true } }),
+      db.employee.groupBy({ where:{isTrainee:false}, by: ["department"], _count: true, orderBy: { department: "asc" } }),
       db.outlet.count({ where: { active: true, area: { active: true } } }),
       db.area.count({ where: { active: true } }),
       db.placement.findMany({
-        where: { startDate: { lte: today }, endDate: { gte: today }, employee: { active: true } },
+        where: { startDate: { lte: today }, endDate: { gte: today }, employee: { active: true, isTrainee:false } },
         select: { employeeId: true },
       }),
       db.employee.findMany({
+        where:{isTrainee:false},
         orderBy: { createdAt: "desc" },
         take: 5,
         select: {
@@ -31,7 +32,7 @@ async function Content() {
         },
       }),
       db.employee.findMany({
-        where: { active: true },
+        where: { active: true, isTrainee:false },
         select: { id: true, department: true, position: true, active: true },
       }),
     ]);

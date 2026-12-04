@@ -110,9 +110,10 @@ export function PayrollForm({
   const [reviewed, setReviewed] = useState("");
   const [editLoans, setEditLoans] = useState(false);
   const [loanValues, setLoanValues] = useState<Record<string, string>>({});
-  const [loanDirty, setLoanDirty] = useState(false);
+  const [deductionsDirty, setDeductionsDirty] = useState(false);
   const [showLate, setShowLate] = useState(false);
   const [selectedDay, setSelectedDay] = useState("");
+  const [settlementValues, setSettlementValues] = useState<Record<string,string>>({});
   const [showSettlements, setShowSettlements] = useState(false);
   const [paymentReview, setPaymentReview] = useState<SettlementPaymentSource | null>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -135,10 +136,10 @@ export function PayrollForm({
     setReviewed("");
     setEditLoans(false);
     setLoanValues({});
-    setLoanDirty(false);
+    setDeductionsDirty(false);
     setShowLate(false);
     setSelectedDay("");
-    setPaymentReview(null); setShowSettlements(false);
+    setPaymentReview(null); setShowSettlements(false); setSettlementValues({});
   }
 
   return (
@@ -151,7 +152,7 @@ export function PayrollForm({
           const submitter = (event.nativeEvent as SubmitEvent).submitter;
           if (submitter === previewButton.current) {
             setReviewed(inputKey);
-            setLoanDirty(false);
+            setDeductionsDirty(false);
           }
         }}
         aria-busy={pending}
@@ -242,7 +243,7 @@ export function PayrollForm({
                     </dd>
                   </div>
                   {[
-                    ["Upah dasar", preview.basePay],
+                    ...preview.wageRows,
                     ...(preview.backupEligible
                       ? [
                           ["Tunjangan jabatan", preview.backup],
@@ -252,11 +253,11 @@ export function PayrollForm({
                     ...(preview.warehouseBonus > 0
                       ? [["Bonus jaga sendiri", preview.warehouseBonus]]
                       : []),
-                    ["Bonus dalam pendapatan", preview.bonus],
+                    ["Bonus omset", preview.bonus],
                     ["Total pendapatan kotor", preview.gross],
-                    ["Potongan kasbon", preview.loans.reduce((sum, loan) => sum + loan.amount, 0)],
+                    ...(preview.loanEligible ? [["Potongan kasbon", preview.loans.reduce((sum, loan) => sum + loan.amount, 0)]] : []),
                     ["Denda telat", preview.late],
-                    ["Selisih setoran disetujui", preview.settlement],
+                    ["Selisih setoran", preview.settlement],
                     ["Gaji bersih", preview.netPay],
                   ].map(([label, value]) => (
                     <div key={label} className="flex justify-between gap-3">
@@ -266,17 +267,16 @@ export function PayrollForm({
                   ))}
                 </dl>
                 <div className="flex flex-wrap gap-2">
-                  {preview.settlementRows.length > 0 && <button type="button" className="button-secondary" onClick={() => { setShowSettlements(!showSettlements); setPaymentReview(null); }}>{showSettlements ? "Tutup rincian selisih" : "Edit pembayaran selisih"}</button>}
-                  {preview.loans.length > 0 && (
+                  {preview.loanEligible && (
                     <button
                       type="button"
                       className="button-secondary"
                       onClick={() => setEditLoans(!editLoans)}
                     >
-                      {editLoans ? "Tutup rincian kasbon" : "Edit potongan kasbon"}
+                      {editLoans ? "Tutup rincian kasbon" : "Edit kasbon"}
                     </button>
                   )}
-                  {preview.lateDays.length > 0 && (
+                  {(preview.canEditAttendance || preview.lateDays.length > 0) && (
                     <button
                       type="button"
                       className="button-secondary"
@@ -292,6 +292,7 @@ export function PayrollForm({
                           : "Lihat riwayat telat"}
                     </button>
                   )}
+                  <button type="button" className="button-secondary" onClick={() => { setShowSettlements(!showSettlements); setPaymentReview(null); }}>{showSettlements ? "Tutup selisih setoran" : "Edit selisih setoran"}</button>
                 </div>
                 {editLoans && (
                   <p className="text-sm text-slate-500">
@@ -312,7 +313,7 @@ export function PayrollForm({
                         value={loanValues[loan.id] ?? String(loan.amount)}
                         onChange={(event) => {
                           setLoanValues({ ...loanValues, [loan.id]: event.target.value });
-                          setLoanDirty(true);
+                          setDeductionsDirty(true);
                         }}
                       />
                     </label>
@@ -325,7 +326,16 @@ export function PayrollForm({
                     />
                   ),
                 )}
-                {showSettlements && <div className="space-y-2 rounded-xl border border-slate-200 p-4"><p className="text-xs text-slate-500">Kekurangan mulai 16 November 2026. Pembayaran di luar payroll langsung mengurangi Rekap Saldo.</p>{preview.settlementRows.map(r => <div key={r.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 py-3"><span className="text-sm">{r.date} · {r.outlet} · sisa {rupiah(r.left)}</span>{preview.canEditSettlement && <button type="button" className="button-secondary" onClick={() => setPaymentReview(r)}>Catat pembayaran</button>}</div>)}</div>}
+                {showSettlements && <p className="text-xs leading-5 text-slate-500">Isi nominal yang akan dipotong pada payroll ini. Isi 0 untuk menunda; sisanya tetap tercatat. Klik Hitung ulang setelah mengubah nominal. Saldo berkurang setelah payroll dibayar.</p>}
+                {showSettlements && !preview.settlementRows.length && <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">Tidak ada sisa selisih setoran untuk periode ini.</p>}
+                {preview.settlementRows.map(r => showSettlements ? <div key={r.id} className="space-y-3 rounded-xl border border-slate-200 p-4">
+                  <label className="field">{r.date} · {r.outlet} · sisa {rupiah(r.left)}
+                    <input type="number" name={"settlement:"+r.id} aria-label={"Potongan selisih setoran "+r.id} min="0" max={r.left} step="1" required value={settlementValues[r.id] ?? String(r.deduction)} onChange={e => {setSettlementValues({...settlementValues,[r.id]:e.target.value});setDeductionsDirty(true);}} />
+                  </label>
+                  {preview.canEditSettlement && <button type="button" className="button-secondary" onClick={() => setPaymentReview(r)}>Catat pembayaran di luar payroll</button>}
+                </div> : <input key={r.id} type="hidden" name={"settlement:"+r.id} value={settlementValues[r.id] ?? String(r.deduction)} />)}
+                {editLoans && !preview.loans.length && <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">Tidak ada sisa kasbon.</p>}
+                {showLate && !preview.lateDays.length && <p className="rounded-lg bg-slate-50 p-3 text-sm text-slate-600">Tidak ada riwayat denda telat.</p>}
                 {showLate && (
                   <div className="overflow-x-auto rounded-xl border border-slate-200">
                     <table className="w-full text-left text-sm">
@@ -417,7 +427,7 @@ export function PayrollForm({
                   value="save"
                   disabled={
                     pending ||
-                    loanDirty ||
+                    deductionsDirty ||
                     !!day || !!paymentReview ||
                     preview.netPay < 0 ||
                     preview.netPay > 1000000000

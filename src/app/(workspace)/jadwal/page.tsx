@@ -81,7 +81,7 @@ export default async function Schedules({
       : {}),
   };
   const [crew, outlets, rows, groups, employees, areas] = await Promise.all([
-    db.employee.findMany({ where: { active: true }, orderBy: { fullName: "asc" } }),
+    db.employee.findMany({ where: { active: true, isTrainee:false }, orderBy: { fullName: "asc" } }),
     db.outlet.findMany({
       where: { active: true, closed: false, area: { active: true } },
       orderBy: { name: "asc" },
@@ -325,7 +325,7 @@ export default async function Schedules({
                       <p className="font-semibold">{row.employeeName}</p>
                       <p className="mt-1 text-[10px] text-slate-400">{row.employeeId}</p>
                     </td>
-                    <td className="px-4 py-4 whitespace-nowrap">{roleLabels[row.role]}</td>
+                    <td className="px-4 py-4 whitespace-nowrap">{row.trainingMode ? "Crew Training" : roleLabels[row.role]}</td>
                     <td className="px-4 py-4">
                       <span
                         className="whitespace-nowrap rounded-full px-2 py-1"
@@ -367,7 +367,7 @@ export default async function Schedules({
                     <td className="px-4 py-4">{row.notes || "—"}</td>
                     <td className="px-4 py-4">
                       <div className="flex items-center gap-2">
-                        <FormDialog title={`Ubah jadwal · ${displayDate(row.date)}`} trigger="Edit">
+                        {row.trainingMode ? <Link className="button-secondary" href={`/jadwal?view=grid&week=${row.date.toISOString().slice(0,10)}&month=${row.date.toISOString().slice(0,7)}`}>Edit training</Link> : <FormDialog title={`Ubah jadwal · ${displayDate(row.date)}`} trigger="Edit">
                           <ScheduleForm
                             edit={{
                               id: row.id,
@@ -387,7 +387,7 @@ export default async function Schedules({
                             successRoute={successRoute}
                             outlets={outlets.map((o) => ({ id: o.id, name: o.name }))}
                           />
-                        </FormDialog>
+                        </FormDialog>}
                         <FormDialog title="Hapus jadwal" trigger="Hapus" danger>
                           <DeleteScheduleForm
                             id={row.id}

@@ -7,6 +7,8 @@ export type ShareRow = {
   date: string;
   role: string;
   status: string;
+  trainingMode?: string | null;
+  trainingLeaderName?: string | null;
   outletId: string | null;
   outletName: string | null;
   homeAreaId: string | null;
@@ -22,7 +24,7 @@ export type ShareScheduleData = {
   rows: ShareRow[];
   areaNotes?: { areaId: string; note: string; version: string }[];
 };
-export type ShareCell = { name: string; hours: string; backup: boolean };
+export type ShareCell = { name: string; hours: string; backup: boolean; training?: boolean };
 export type SharePanel = {
   id: string;
   name: string;
@@ -136,12 +138,13 @@ export function shareWeeks(data: ShareScheduleData, scope: string): ShareWeek[] 
                       r.date === date && isWorkingSchedule(r.status) && r.outletId === outlet.id,
                   )
                   .map((r) => ({
-                    name: r.name + (r.status === "OPENINGAN" ? " (Openingan)" : ""),
+                    name: r.name + (r.trainingMode ? ` (Training ${r.trainingMode === "WITH_LEADER" ? "bersama " + (r.trainingLeaderName || "leader") : "mandiri"})` : "") + (r.status === "OPENINGAN" ? " (Openingan)" : ""),
                     hours:
                       r.startMinutes === null || r.endMinutes === null
                         ? "Jam belum diatur"
                         : `${timeLabel(r.startMinutes)} – ${timeLabel(r.endMinutes)}${r.endMinutes <= r.startMinutes ? " (+1 hari)" : ""}`,
                     backup: r.role === "BACKUP",
+                    training: !!r.trainingMode,
                   })),
               ),
             })),

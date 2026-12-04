@@ -9,7 +9,8 @@ import { outstandingLoans, loanPaymentDate } from "@/lib/loan-balances";
 import { isWarehouse, timeLabel } from "@/lib/schedules";
 import { hasAction } from "@/lib/permission-actions";
 import { attendanceSummary } from "@/lib/attendance";
-import { payrollLines } from "@/lib/payroll";
+import { payrollLines, payrollWageRows } from "@/lib/payroll";
+import { normalizePayrollDay } from "@/lib/payroll-source";
 import { settlementLeft, validateSettlementPayments, SETTLEMENT_PENDING_START } from "@/lib/settlements";
 import { validateLedger } from "@/lib/money";
 import { revalidatePath } from "next/cache";
@@ -30,11 +31,13 @@ function fail(e: unknown): FormState {
 }
 export type PayrollFormState = FormState & {
   preview?: {
+    wageRows: [string, number][];
+    loanEligible: boolean;
     version: string;
     bonus: number;
     late: number;
     settlement: number;
-    settlementRows: { id: string; employeeId: string; date: string; outlet: string; amount: number; left: number; version: string }[];
+    settlementRows: { id: string; employeeId: string; date: string; outlet: string; amount: number; left: number; deduction: number; version: string }[];
     canEditSettlement: boolean;
     backupEligible: boolean;
     backup: number;
@@ -125,20 +128,13 @@ async function sources(
       return recap ? [[day.date.toISOString().slice(0, 10), recap.totalGross] as const] : [];
     }),
   );
-  // Preserve hashes of existing drafts when the new attendance column is empty.
-  function normalizeAttendance<T extends { attendance: { lateFineWaiver: string | null } | null }>(
-    day: T,
-  ) {
-    if (!day.attendance || day.attendance.lateFineWaiver) return day;
-    return { ...day, attendance: { ...day.attendance, lateFineWaiver: undefined } };
-  }
   const hash = createHash("sha256")
     .update(
       JSON.stringify({
-        relevant: relevant.map(normalizeAttendance),
+        relevant: relevant.map(normalizePayrollDay),
         ledger,
         paid: paid.map((p) => [p.id, p.lateDeduction]),
-        fines: fines.map(normalizeAttendance),
+        fines: fines.map(normalizePayrollDay),
         ...(settlements.length ? { settlements } : {}),
       }),
     )
@@ -181,6 +177,12 @@ export async function createPayroll(
     if (endDate < startDate || (endDate.getTime() - startDate.getTime()) / 86400000 > 61)
       invalid("Pilih periode berurutan maksimal 62 hari.");
     const commit = form.get("mode") === "save";
+    const requestedSettlements = new Map<string, number>();
+    for (const [key,value] of form.entries()) if (key.startsWith("settlement:")) {
+      const id = key.slice(11);
+      if (requestedSettlements.has(id)) invalid("ID selisih setoran berulang.");
+      requestedSettlements.set(id, amount(value,"Potongan selisih setoran"));
+    }
     const requestedLoans = new Map<string, number>();
     for (const [key, value] of form.entries())
       if (key.startsWith("loan:")) {
@@ -208,7 +210,9 @@ export async function createPayroll(
         const source = await sources(tx, employeeId, startDate, endDate);
         if (!source.days.length)
           invalid("Belum ada jadwal dalam periode ini. Isi jadwal dan absensi terlebih dahulu.");
-        const loans = outstandingLoans(source.ledger).map(loan => ({ ...loan, amount: requestedLoans.get(loan.id) ?? loan.left }));
+        if (employee.isTrainee && requestedLoans.size)
+          invalid("Potongan kasbon belum berlaku untuk peserta training.");
+        const loans = employee.isTrainee ? [] : outstandingLoans(source.ledger).map(loan => ({ ...loan, amount: requestedLoans.get(loan.id) ?? loan.left }));
         for (const id of requestedLoans.keys()) {
           if (!loans.some((loan) => loan.id === id))
             invalid("Pilih kasbon yang disetujui milik karyawan ini.");
@@ -218,11 +222,12 @@ export async function createPayroll(
         const loanPayments = Object.fromEntries(
           loans.filter((loan) => loan.amount > 0).map((loan) => [loan.id, loan.amount]),
         );
-        const settlementPayments = Object.fromEntries(
-          source.settlements
-            .filter((review) => review.date <= endDate && settlementLeft(review) > 0)
-            .map((review) => [review.id, settlementLeft(review)]),
-        );
+        const settlementRows = source.settlements.filter(review => review.date <= endDate && settlementLeft(review) > 0);
+        for (const [id,value] of requestedSettlements) {
+          const review = settlementRows.find(row => row.id === id);
+          if (!review || value > settlementLeft(review)) invalid("Potongan selisih setoran melebihi sisa atau bukan milik karyawan ini.");
+        }
+        const settlementPayments = Object.fromEntries(settlementRows.map(review => [review.id,requestedSettlements.get(review.id) ?? settlementLeft(review)]).filter(([,value]) => Number(value) > 0)) as Record<string,number>;
         const settlementDeduction = Object.values(settlementPayments).reduce((a, b) => a + b, 0);
         const bonusPaid = Math.max(0, source.bonus);
         const lateDeduction = source.late;
@@ -289,15 +294,17 @@ export async function createPayroll(
         const gross = basePay + backupPay + standbyPay + warehouseBonus + bonusPaid;
         const netPay = gross - loanDeduction - lateDeduction - settlementDeduction;
         const version = createHash("sha256")
-          .update(JSON.stringify([source.hash, sales, lines, loans]))
+          .update(JSON.stringify([source.hash, sales, lines, loans, settlementPayments]))
           .digest("hex");
         if (!commit)
           return {
+            wageRows: payrollWageRows(lines, basePay),
+            loanEligible: !employee.isTrainee,
             version,
             bonus: bonusPaid,
             late: lateDeduction,
             settlement: settlementDeduction,
-            settlementRows: source.settlements.filter(r => r.date <= endDate && settlementLeft(r) > 0).map(r => ({ id: r.id, employeeId: r.employeeId, date: displayDate(r.date), outlet: r.outletName, amount: r.amount, left: settlementLeft(r), version: r.sourceVersion })),
+            settlementRows: source.settlements.filter(r => r.date <= endDate && settlementLeft(r) > 0).map(r => ({ id: r.id, employeeId: r.employeeId, date: displayDate(r.date), outlet: r.outletName, amount: r.amount, left: settlementLeft(r), version: r.sourceVersion, deduction: settlementPayments[r.id] ?? 0 })),
             canEditSettlement: hasAction(user, "selisih-setor", "edit"),
             backupEligible,
             backup: backupPay,
@@ -402,6 +409,9 @@ export async function decidePayroll(_: FormState, form: FormData): Promise<FormS
         const row = await tx.payroll.findUnique({ where: { id } });
         if (!row || row.status !== "DRAFT") invalid("Payroll sudah diproses. Muat ulang halaman.");
         if (decision === "PAID") {
+          const employee = await tx.employee.findUnique({ where: { id: row.employeeId } });
+          if (employee?.isTrainee && (row.loanDeduction !== 0 || Object.values((row.loanPayments ?? {}) as Record<string, number>).some(n => n !== 0)))
+            invalid("Draft training masih memuat potongan kasbon. Batalkan dan hitung ulang sebelum pembayaran.");
           // Serialize with attendance changes, including coworkers used for solo bonuses.
           await tx.$executeRaw`SELECT id FROM schedules WHERE date >= ${row.startDate} AND date <= ${row.endDate} ORDER BY id FOR UPDATE`;
           const source = await sources(tx, row.employeeId, row.startDate, row.endDate);

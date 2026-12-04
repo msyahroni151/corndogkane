@@ -1,6 +1,7 @@
 import { Prisma } from "@/generated/prisma/client";
 
 const formats = {
+  trainee: { table: "employees", prefix: "TRN", counter: "trainee", legacy: [] },
   employee: { table: "employees", prefix: "EMP", counter: "employee", legacy: ["employee-web"] },
   area: { table: "areas", prefix: "BA", counter: "area", legacy: ["area-web"] },
   outlet: { table: "outlets", prefix: "OUT", counter: "outlet", legacy: ["outlet-web"] },

@@ -40,6 +40,7 @@ export default async function PosPage({
         id: true,
         fullName: true,
         employeeCode: true,
+        isTrainee: true,
         active: true,
         department: true,
         position: true,

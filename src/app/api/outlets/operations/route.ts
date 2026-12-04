@@ -48,6 +48,7 @@ export async function GET(request: Request) {
       id: true,
       fullName: true,
       employeeCode: true,
+      isTrainee: true,
       active: true,
       position: true,
       department: true,
@@ -129,7 +130,7 @@ export async function GET(request: Request) {
       .filter(canRecordOutletCrew)
       .map((employee) => ({
         id: employee.id,
-        name: employee.employeeCode?.trim() || "Kode belum diisi",
+        name: employee.employeeCode?.trim() || (employee.isTrainee ? employee.fullName + " [Training]" : "Kode belum diisi"),
         active: employee.active,
       }))
       .sort((a, b) => a.name.localeCompare(b.name, "id-ID", { numeric: true })),

@@ -48,7 +48,7 @@ export default async function RolePage({
       },
     }),
     getPrisma().employee.findMany({
-      where: { active: true, loginAccount: null },
+      where: { active: true, isTrainee:false, loginAccount: null },
       orderBy: { fullName: "asc" },
       select: { id: true, fullName: true, department:true, position:true },
     }),

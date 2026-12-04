@@ -276,7 +276,7 @@
     },
     {
       "path": "prisma/schema.prisma",
-      "sha256": "789e13a3977e859bbd863c258c7e1ffc9492a1126b4d9d3dd24060ef63c0e3b0"
+      "sha256": "e399dbee14ed27fa546b1a17cabe9b372af3ad8c796e934efeae6aafb2ed8f0d"
     },
     {
       "path": "public/corndog-kane-logo.png",
@@ -424,7 +424,7 @@
     },
     {
       "path": "src/app/(workspace)/dashboard/page.tsx",
-      "sha256": "409162e7baf54523589c37c99840cf442d6c5998b36be94f33644229d96ddf27"
+      "sha256": "5863fbb807e23bd945573ee91235ef56c1d9439fbeb5c5974ff20ea9529c97c7"
     },
     {
       "path": "src/app/(workspace)/error.tsx",
@@ -456,11 +456,11 @@
     },
     {
       "path": "src/app/(workspace)/jadwal/page.tsx",
-      "sha256": "61c54f3b3340700c0e4bb5f39db7a0a528ffc569ccb9dc0191e021d398742b90"
+      "sha256": "fd2e0e437bda0e524d9289a6c3c65fe987fbb4ecca2b3e4fdf2e932619dba5b8"
     },
     {
       "path": "src/app/(workspace)/karyawan/[id]/page.tsx",
-      "sha256": "c46a04962c2196017060402472ef50b7110eaea8b4bf9e4db35a9cc4d036ac0e"
+      "sha256": "b9195a9e6894a864a486eb30b45c1b0093290a0eaf0b6cf5ff534aae38ed0102"
     },
     {
       "path": "src/app/(workspace)/karyawan/baru/page.tsx",
@@ -468,7 +468,7 @@
     },
     {
       "path": "src/app/(workspace)/karyawan/page.tsx",
-      "sha256": "d45a90bbb2147ad2fd82620d72161d9fa3949e681c002acb705a01a2d0e31f35"
+      "sha256": "610f2f86ae8a02c66c5a122ef96ecfa975abc0abbab8a6a0ae6f7b8a4a1cc043"
     },
     {
       "path": "src/app/(workspace)/kasbon/page.tsx",
@@ -504,7 +504,7 @@
     },
     {
       "path": "src/app/(workspace)/payroll/page.tsx",
-      "sha256": "c54b816da8fee926a448bdba4cc7f47889217f962192739cc1ca595b73895a5d"
+      "sha256": "b017ef7aedf58435ae48494ec242402abca0192eb8bd882d0f7da5d6754d63b1"
     },
     {
       "path": "src/app/(workspace)/pelanggan/page.tsx",
@@ -524,7 +524,7 @@
     },
     {
       "path": "src/app/(workspace)/pos/page.tsx",
-      "sha256": "10ee5a924ad62cf48de3a25b9c14707a978d92b78ecb790ad52fee390af55b52"
+      "sha256": "7868007dfcb8bb66f53c09589056d4408df55f490b745ca12a97ff336d59f38f"
     },
     {
       "path": "src/app/(workspace)/produksi-gudang/page.tsx",
@@ -540,7 +540,7 @@
     },
     {
       "path": "src/app/(workspace)/role/page.tsx",
-      "sha256": "7eb936f05ef708189e012045e975d582bf8633ac39167b648815a8eff41d4903"
+      "sha256": "c3344c18716f3b3ce765aa36d6b0f4348339305084964e72b0280e15be472498"
     },
     {
       "path": "src/app/(workspace)/selisih-setor/page.tsx",
@@ -572,7 +572,7 @@
     },
     {
       "path": "src/app/api/outlets/operations/csv/route.ts",
-      "sha256": "23a02ff4acf870585651f4e39763931d6f785dd769148afb4a692d8490d9d395"
+      "sha256": "adfc467218bf31a9a017765d1a03c561f9ce98b6d76b1a00769885c1f20b1ff4"
     },
     {
       "path": "src/app/api/outlets/operations/recap/route.ts",
@@ -580,7 +580,7 @@
     },
     {
       "path": "src/app/api/outlets/operations/route.ts",
-      "sha256": "78cac8382b4c1ccda03af892f5c9135e923459048176964fdd4ff1c527c2efa5"
+      "sha256": "ab9fc105d7ecd3fd9b4fb4e1fb96dc20cfc7d9e220e8f6eec695e97996cc7347"
     },
     {
       "path": "src/app/api/outlets/sales/route.ts",
@@ -608,7 +608,7 @@
     },
     {
       "path": "src/app/api/schedules/share/route.ts",
-      "sha256": "0e4039ec80638b72359916875e0a4607b788b1d38b0e4e231384c18988d732d6"
+      "sha256": "34095874bb6fa59ab34277df2c49aabc9a7b94f87a150ed093386fb7ab9d78e8"
     },
     {
       "path": "src/app/attendance-actions.ts",
@@ -628,7 +628,7 @@
     },
     {
       "path": "src/app/employee-actions.ts",
-      "sha256": "f5660e9f3a486260dddf0ec9d5943c8cbd248c7f1dd4d3ae7c2df6e20b1b153c"
+      "sha256": "5a7ea2b3e34dc8beea9cdf891ec79ef0d5d15ba231c9d57db1f42c5951a27924"
     },
     {
       "path": "src/app/error.tsx",
@@ -684,7 +684,7 @@
     },
     {
       "path": "src/app/money-actions.ts",
-      "sha256": "a20fdd067cef5c6aa78df2dc7679a682b24239185084e853e3d5cd550fae9a05"
+      "sha256": "7db1a4d9a8b8e604451fdf709746cb3d1ef82281a20c350a3c4bf5e950f01ff1"
     },
     {
       "path": "src/app/operational-expense-actions.ts",
@@ -708,11 +708,11 @@
     },
     {
       "path": "src/app/payroll-actions.ts",
-      "sha256": "a72652756338e07ce569ae7c2835399f9184f281c8a808f3e95947ac14139a59"
+      "sha256": "c42d2367373588542fa7d29f87e2ec9df372f8ee6dc165825e47c987fa5c57ef"
     },
     {
       "path": "src/app/payroll/slip/[id]/page.tsx",
-      "sha256": "fdb37e43756951b76795f96e37ce260cdac2c859343d401381353318ae40cd22"
+      "sha256": "6e646bf158e304310522bf1641637a4853cd2f44bae51de2a8310c8a333afc96"
     },
     {
       "path": "src/app/placement-actions.ts",
@@ -744,11 +744,11 @@
     },
     {
       "path": "src/app/role-actions.ts",
-      "sha256": "f5d3e87db1446d322a0029aa3a18f694292030e67f7fe0e2e3b124952d340b0e"
+      "sha256": "24dea54027a14db19d120e9e7e5f824d07d58a877567d4e0864c4e3444ecd26a"
     },
     {
       "path": "src/app/schedule-actions.ts",
-      "sha256": "9b44774b96e16ed49b90c0f91a2bc975bdd1c6218794c230db000cb0109f3621"
+      "sha256": "b295997abfb760d6ee15fcb55bbbf05f598cafe19bfd0a740bc79f9db79532cd"
     },
     {
       "path": "src/app/security-actions.ts",
@@ -1020,11 +1020,11 @@
     },
     {
       "path": "src/components/outlet-monitoring-cards.tsx",
-      "sha256": "ff3d26b0e4fcc4d5c4ec1193225c6a01a17ae9b9fb31c4bab2170723db6a93aa"
+      "sha256": "08ab2804eebd6ca4b82777b8a6c33c29b7ad01d824326e74cc201194b03ccace"
     },
     {
       "path": "src/components/outlet-monitoring.css",
-      "sha256": "213205491ed3b4e58f57a71c9b6ca0371235070518a0cc89b8aa1fb9bd41afe1"
+      "sha256": "ee4958bf1ad9c597252e57ed34507c241778d00a3a251564dc9b45db82caccae"
     },
     {
       "path": "src/components/outlet-operation-dialog.tsx",
@@ -1072,7 +1072,7 @@
     },
     {
       "path": "src/components/payroll-form.tsx",
-      "sha256": "af8e3177cdb8b396293612b8033c41aefd92355088e4176c4db1e7a45c6368d1"
+      "sha256": "d216c1a99416a80c4bf3a3cba1e55eff7bfde3ae886246bf5a5cc25f84af9c72"
     },
     {
       "path": "src/components/payroll-slip.css",
@@ -1080,7 +1080,7 @@
     },
     {
       "path": "src/components/payroll-slip.tsx",
-      "sha256": "b8cc5380ed132f630b98794af80ed03d74f82470eed0f56e3e7b8e54d56b9eb6"
+      "sha256": "b56c8aba450ddd5598fe8958b5310c58e759274a0373bd38183054036444fe87"
     },
     {
       "path": "src/components/pinned-table-controls.css",
@@ -1296,7 +1296,7 @@
     },
     {
       "path": "src/lib/business-id.ts",
-      "sha256": "9ecd97bf370e7604a5d2ee3378f152d9f3625d2696cc3449de9093c6b629c5ee"
+      "sha256": "ad42f5ed872e4cbfb6219640bd15b41ad83fb1962a56e9ea51a7971358103abe"
     },
     {
       "path": "src/lib/coa.ts",
@@ -1396,7 +1396,7 @@
     },
     {
       "path": "src/lib/outlet-bonus-ledger.ts",
-      "sha256": "2560a2c117a29368a12d07dc03a7024828815ac57607f60d3a5682c8ec45caef"
+      "sha256": "0175205d3f3231ce3489d66a6314284ec50b8b9cd8d250f65037f261f2f89ac3"
     },
     {
       "path": "src/lib/outlet-bonus.ts",
@@ -1420,7 +1420,7 @@
     },
     {
       "path": "src/lib/outlet-operations.ts",
-      "sha256": "c13900a5fcb48b2edfd1da3d6ad651d8b8d02f2dbc5de20ce1d0389a9a56f3c4"
+      "sha256": "210fd3656a299ce0c4c8b2834c9bb9365fafb3a1715ad82f608afe0cd5d742a8"
     },
     {
       "path": "src/lib/outlet-recap-image.ts",
@@ -1432,11 +1432,11 @@
     },
     {
       "path": "src/lib/outlet-sales-csv-service.ts",
-      "sha256": "157c5b146d6fdd1dcb9fbf4e111c3a76dcaea02de09d2113e77b5db4810a27de"
+      "sha256": "00e4b0f8f73326bf63fb44e107cb0e693facce3fdb1948b85e00a0f76bf9e3e6"
     },
     {
       "path": "src/lib/outlet-sales-csv-write.ts",
-      "sha256": "4abd122325611e28a3dbaf79039957b0dc766134cfb1a7714d7e7b2ef677e3e1"
+      "sha256": "e786fec58cc7522ceecb054d3b0c78ddf2e1e10e63dd8cf5289ecd5f47991c37"
     },
     {
       "path": "src/lib/outlet-sales-csv.ts",
@@ -1472,7 +1472,7 @@
     },
     {
       "path": "src/lib/payroll.ts",
-      "sha256": "5119de65ab2941f116853d8948ed4b73a577e061d5b494249fa19d57ee22d94a"
+      "sha256": "29bb8366bb0a00cf03bea82649d48a1249065c3a161aa5c9a84bb2fdab5ad2ab"
     },
     {
       "path": "src/lib/permission-actions.ts",
@@ -1564,7 +1564,7 @@
     },
     {
       "path": "src/lib/schedule-outlet.ts",
-      "sha256": "50a912acfb2a1c980584d63f76df41dc2f0c946e8234e22ba5652e4fde31bcaf"
+      "sha256": "a34462ce306c80f22e47750899b6b3c9d019741cc3179f4d06577b477555cb5e"
     },
     {
       "path": "src/lib/schedule-revalidation.ts",
@@ -1584,11 +1584,11 @@
     },
     {
       "path": "src/lib/share-schedule-image.ts",
-      "sha256": "082a0c40e5479bbb420d23e56729a20288dd71f1f4a3528744a7913a4dd70506"
+      "sha256": "b7d6fec15c21ef55f2c432a05baf8e7fc8fcbbfdf7e658178c5fbaa2ed016eec"
     },
     {
       "path": "src/lib/share-schedule.ts",
-      "sha256": "bcca8dd5a9d56959e6d04ce8f8a04a4147c15d08c2fd519d523a2f3f5fdddda3"
+      "sha256": "52313ab2fa289ad076970b3e987bbae997d7e6c328f8b2772dc72202d06b5cbd"
     },
     {
       "path": "src/lib/stock-return-service.ts",
@@ -1648,7 +1648,7 @@
     },
     {
       "path": "src/components/schedule-entry-grid.tsx",
-      "sha256": "6644af8575d76ef80f87a55c68a38d7330914403e42d4f877a4dee57fe964649"
+      "sha256": "ba6914978cc5e85d6c35a30d017759ef16080d859d599589b0af34deb00290c2"
     },
     {
       "path": "src/lib/grid-schedule.ts",
@@ -1748,7 +1748,7 @@
     },
     {
       "path": "src/lib/employee-management.ts",
-      "sha256": "dba75fafaea0d42b9316d05f2731b9e5309390bae1122a8e841c698de87991da"
+      "sha256": "6ea07d702110691b74bcde7497fa9fdd1457d70b407bdee2d2b1b3117ab5cae6"
     },
     {
       "path": "prisma/migrations/20261202093000_pos_record_only_stock_reason/migration.sql",
@@ -1772,7 +1772,7 @@
     },
     {
       "path": "src/app/api/employees/export/route.ts",
-      "sha256": "4fc3ae32c523d31cb4b045c15cb2fb76e08c42778ef7f6eb8384e3b036110799"
+      "sha256": "87b80b5e5eb1c7c6d6352f544acc4832a304301e7e187cd072690e7c1767dfbe"
     },
     {
       "path": "src/lib/employee-excel.ts",
@@ -1785,6 +1785,38 @@
     {
       "path": "scripts/verify-monitoring-export-prices.ts",
       "sha256": "99ca8a5e5bf9fcee22135df54bd1158e6ee60dfa51178a611c09b055b98f7df1"
+    },
+    {
+      "path": "prisma/migrations/20261204100000_training_schedule/migration.sql",
+      "sha256": "47c27d2b1f3e203139af9d2750f6c8540d1fd1def6485a3c1b1c1cb48889526a"
+    },
+    {
+      "path": "src/app/training-schedule-actions.ts",
+      "sha256": "d4e20fb1920684faf51166c044e0913e9898424a616f0c7cafa484fdce46d093"
+    },
+    {
+      "path": "src/components/training-schedule-form.tsx",
+      "sha256": "1913097153b009bc355d8c2222c3090139ff2ecb1c03efb15a5829fc23b871fd"
+    },
+    {
+      "path": "src/lib/training.ts",
+      "sha256": "18fc6be08bd7c2ee9b38f552184f34d1778655e54dd7dfaa99222456194f4efa"
+    },
+    {
+      "path": "src/lib/payroll-source.ts",
+      "sha256": "42aebf8b2729599ab4aa15988160ae8dd920ce5e872285922af004661ea044c9"
+    },
+    {
+      "path": "src/lib/outlet-bonus-recipient.ts",
+      "sha256": "e814bc8101cc9423751c2635e943b9122fe8266b7fbdabe5aed482802006ef0d"
+    },
+    {
+      "path": "scripts/verify-training-payroll.ts",
+      "sha256": "96be1c0456b5be321ad6895f25701290b4e2d9df538f4bf07073d87989c24e99"
+    },
+    {
+      "path": "scripts/verify-training-bonus-recipient.ts",
+      "sha256": "c83ea448c5cd4ec1ed3eb837f4cf9dd3ff022db7283e3e18551973cc72727824"
     }
   ]
 }

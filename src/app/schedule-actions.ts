@@ -117,6 +117,7 @@ export async function createSchedules(_: FormState, form: FormData): Promise<For
         await tx.$executeRaw`SELECT id FROM employees WHERE id=${employeeId} FOR UPDATE`;
         const employee = await tx.employee.findUnique({ where: { id: employeeId } });
         const group = employee && employeeGroup(employee);
+        if (employee?.isTrainee) invalid("Gunakan tombol + Training pada tabel jadwal untuk peserta training.");
         if (!employee || !group) invalid("Pilih karyawan outlet atau gudang yang aktif.");
         const warehouse = group === "warehouse";
         if (warehouse && (requestedStatus === "STANBY" || standbyDates.length > 0))
@@ -269,7 +270,7 @@ export async function createGridSchedule(_: FormState, input: FormData): Promise
   const user = await requireAccess("jadwal");
   const employeeId = String(input.get("employeeId") || "");
   const employee = await getPrisma().employee.findUnique({ where: { id: employeeId } });
-  if (!employee?.active || employeeGroup(employee) !== "outlet")
+  if (!employee?.active || employee.isTrainee || employeeGroup(employee) !== "outlet")
     return { error: "Pilih crew outlet yang masih aktif." };
   const regular = !isBackupEmployee(employee);
   let form: FormData;
@@ -302,7 +303,7 @@ async function createOutletScheduleRows(
         await tx.$executeRaw`SELECT id FROM employees WHERE id=${employeeId} FOR UPDATE`;
         const employee = await tx.employee.findUnique({ where: { id: employeeId } });
         if (
-          !employee || !employee.active ||
+          !employee || !employee.active || employee.isTrainee ||
           employeeGroup(employee) !== "outlet" ||
           (regular ? isBackupEmployee(employee) : !isBackupEmployee(employee))
         )
@@ -510,6 +511,7 @@ async function updateDailySchedule(form: FormData, fromAttendance = false, updat
           invalid("Jadwal sudah berubah. Tutup popup dan muat ulang sebelum mengubahnya.");
         if (await tx.portalCapture.findFirst({ where: { scheduleId: record.id } }))
           invalid("Jadwal sudah memiliki bukti absensi portal dan tidak dapat diubah.");
+        if (record.trainingMode) invalid("Ubah jadwal training melalui nama peserta pada Tampilan Tabel.");
         if (record.attendance)
           invalid(
             "Jadwal sudah memiliki absensi. Perubahan jadwal ditahan agar rekapan kehadiran tetap konsisten.",
@@ -621,6 +623,10 @@ async function updateDailySchedule(form: FormData, fromAttendance = false, updat
           };
         }
         await checkPortalLeave(tx, targetId, [{ date: record.date, status }]);
+        const supervised = await tx.schedule.findFirst({where:{trainingLeaderId:record.employeeId,date:record.date,status:{in:["KERJA","OPENINGAN"]}}});
+        if (supervised && (!working || outletId !== record.outletId || (get("employeeId") && get("employeeId") !== record.employeeId))) invalid("Leader memiliki peserta training pada jadwal ini. Sesuaikan pendamping peserta terlebih dahulu.");
+        const targetCrew = get("employeeId") ? await tx.employee.findUnique({where:{id:get("employeeId")}}) : null;
+        if (targetCrew?.isTrainee) invalid("Gunakan pengisian Training untuk peserta training.");
         await tx.schedule.update({
           where: { id: record.id },
           data: {
@@ -697,6 +703,7 @@ export async function deleteSchedule(_: FormState, form: FormData): Promise<Form
           })
         )
           invalid("Jadwal sudah memiliki transaksi penjualan dan tidak dapat dihapus.");
+        if (await tx.schedule.findFirst({where:{trainingLeaderId:record.employeeId,date:record.date,status:{in:["KERJA","OPENINGAN"]}}})) invalid("Leader masih mendampingi peserta training. Ubah pendamping peserta sebelum menghapus jadwal leader.");
         await tx.schedule.delete({ where: { id } });
       },
       { timeout: 10000 },

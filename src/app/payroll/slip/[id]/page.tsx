@@ -34,6 +34,7 @@ export default async function PayrollSlipPage({
       employee: {
         select: {
           fullName: true,
+          isTrainee: true,
           department: true,
           position: true,
           bankName: true,
@@ -44,6 +45,7 @@ export default async function PayrollSlipPage({
     },
   });
   if (!payroll) notFound();
+  if (payroll.employee.isTrainee) payroll.employee.position = "CREW TRAINING";
   const preparer = await db.user.findUnique({
     where: { id: payroll.createdById },
     select: { name: true },

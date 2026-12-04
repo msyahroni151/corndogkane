@@ -84,6 +84,8 @@ export function operationalCash(row: {
 }
 
 type OutletCrew = {
+  isTrainee?: boolean;
+  fullName?: string;
   active: boolean;
   employeeCode: string | null;
   position: string;
@@ -95,7 +97,7 @@ export function canRecordOutletCrew(employee: OutletCrew) {
 /** Historical CSV imports retain employees who have since left the company. */
 export function canImportOutletCrew(employee: OutletCrew) {
   const code = employee.employeeCode?.trim().toUpperCase();
-  if (!code) return false;
+  if (!code && !(employee.isTrainee && employee.fullName?.trim())) return false;
   if (employee.position.trim().toUpperCase() === "AREA SUPERVISOR") return true;
   return (
     employee.department.trim().toUpperCase() === "OPERASIONAL OUTLET" &&

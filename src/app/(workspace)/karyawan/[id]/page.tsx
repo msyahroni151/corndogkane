@@ -9,6 +9,7 @@ async function Content({ params }: { params: Promise<{ id: string }> }) {
   const actor = await requireAccess("karyawan");
   const { id } = await params;
   const row = await getPrisma().employee.findUnique({ where: { id } });
+  if (row?.isTrainee) notFound();
   if (!row) {
     if (/^EMP-WEB-[0-9]+$/.test(id)) {
       const canonicalId = "EMP-" + String(Number(id.slice(8))).padStart(5, "0");

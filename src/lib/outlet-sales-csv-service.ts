@@ -70,6 +70,7 @@ export async function prepareSalesImport(
       select: {
         id: true,
         employeeCode: true,
+        isTrainee: true,
         fullName: true,
         active: true,
         department: true,
@@ -100,7 +101,7 @@ export async function prepareSalesImport(
             : match(
                 crew,
                 row.crew,
-                (e) => e.employeeCode,
+                (e) => e.employeeCode || (e.isTrainee ? e.fullName : null),
                 (e) => e.fullName,
                 "Crew",
                 row.crewByCode ? "code" : "legacy",

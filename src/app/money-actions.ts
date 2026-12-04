@@ -59,6 +59,10 @@ export async function createMoneyEntry(_: FormState, form: FormData): Promise<Fo
           invalid(
             "Pencatatan baru ini memerlukan karyawan aktif. Riwayat pelunasan/pengambilan tetap tersedia.",
           );
+        if (kind === "BONUS_EARNED" && employee.isTrainee) {
+          const training = await tx.schedule.findUnique({where:{employeeId_date:{employeeId:employee.id,date}}});
+          if (training?.trainingMode !== "INDEPENDENT" || !["KERJA","OPENINGAN"].includes(training.status)) invalid("Bonus omset peserta hanya untuk training mandiri. Untuk training bersama leader, catat bonus pada leader pendamping.");
+        }
         if (kind === "BONUS_EARNED") {
           await tx.$executeRaw`SELECT id FROM employees WHERE id=${employee.id} FOR UPDATE`;
           const automatic = await tx.moneyEntry.findFirst({
@@ -157,6 +161,13 @@ export async function decideMoneyEntry(_: FormState, form: FormData): Promise<Fo
           invalid(
             "Nominal bonus atau crew sudah berubah. Tutup lalu buka kembali untuk memeriksa data terbaru.",
           );
+        if (decision === "APPROVED" && row.kind === "BONUS_EARNED") {
+          const employee = await tx.employee.findUnique({where:{id:row.employeeId}});
+          if (employee?.isTrainee) {
+            const training = await tx.schedule.findUnique({where:{employeeId_date:{employeeId:employee.id,date:row.date}}});
+            if (training?.trainingMode !== "INDEPENDENT" || !["KERJA","OPENINGAN"].includes(training.status)) invalid("Bonus omset training bersama leader harus dicatat pada leader pendamping.");
+          }
+        }
         if (decision === "APPROVED") {
           const approved = await tx.moneyEntry.findMany({
             where: { employeeId: row.employeeId, status: "APPROVED" },

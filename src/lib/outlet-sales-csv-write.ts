@@ -1,3 +1,4 @@
+import { resolveOutletBonusRecipient, BonusSyncError } from "@/lib/outlet-bonus-recipient";
 import { Prisma } from "@/generated/prisma/client";
 import { allocateBusinessIds } from "@/lib/business-id";
 import { isCurrentBonusDate } from "@/lib/bonus-period";
@@ -29,6 +30,7 @@ export async function writeSalesImportBatch(
         id: true,
         fullName: true,
         employeeCode: true,
+        isTrainee: true,
         department: true,
         position: true,
         active: true,
@@ -37,6 +39,9 @@ export async function writeSalesImportBatch(
   ]);
   const outletMap = new Map(outlets.map((o) => [o.id, o]));
   const crewMap = new Map(crew.map((e) => [e.id, e]));
+  const recipients = new Map<string,{employeeId:string;employeeName:string}>();
+  const recipientKey = (r:{crewId:string;outletId?:string|null;date:Date|string}) => `${r.crewId}|${r.outletId}|${+new Date(r.date)}`;
+  const recipientFor = (r:{crewId:string;crewName:string;outletId?:string|null;date:Date|string}) => recipients.get(recipientKey(r)) || {employeeId:r.crewId,employeeName:r.crewName};
   const operations: Prisma.OutletOperationCreateManyInput[] = [];
   const closures: Prisma.OutletDailyStatusCreateManyInput[] = [];
   const lineNumbers = new Map<string, number>();
@@ -78,6 +83,10 @@ export async function writeSalesImportBatch(
     const gross = Object.values(items).reduce((n, item) => n + item.quantity * item.unitPrice, 0);
     if (gross !== row.totalGross || row.qris + row.gofood + row.grabfood + row.shopeefood > gross)
       fail(row, "Rincian penjualan atau pembayaran tidak sesuai total.");
+    if (employee!.isTrainee) {
+      try { recipients.set(recipientKey({crewId:row.crewId,outletId:row.outletId,date}), await resolveOutletBonusRecipient(tx,{crewId:row.crewId,crewName:employee!.fullName,date,outletId:row.outletId})); }
+      catch (e) { if (e instanceof BonusSyncError) fail(row,e.message); throw e; }
+    }
     const rate = outletBonusRate(outlet!.name, row.date, outlet!.dailyRate, gross);
     const manualSales = {
       totalGross: gross,
@@ -114,11 +123,11 @@ export async function writeSalesImportBatch(
     (r) => r.bonusAmount != null && r.bonusAmount > 0 && isCurrentBonusDate(r.date as Date),
   );
   if (bonusRows.length) {
-    const identities = bonusRows.map((r) => ({ employeeId: r.crewId, date: r.date as Date }));
+    const identities = bonusRows.map((r) => ({ employeeId: recipientFor(r).employeeId, date: r.date as Date }));
     const [paid, manual] = await Promise.all([
       tx.payroll.findMany({
         where: {
-          employeeId: { in: [...new Set(bonusRows.map((r) => r.crewId))] },
+          employeeId: { in: [...new Set(bonusRows.map((r) => recipientFor(r).employeeId))] },
           status: "PAID",
           endDate: { gte: new Date(Math.min(...bonusRows.map((r) => (r.date as Date).getTime()))) },
         },
@@ -136,13 +145,13 @@ export async function writeSalesImportBatch(
     ]);
     for (const r of bonusRows) {
       const line = lineNumbers.get(r.outletId + "|" + (r.date as Date).toISOString().slice(0, 10));
-      if (paid.some((p) => p.employeeId === r.crewId && p.endDate >= (r.date as Date)))
+      if (paid.some((p) => p.employeeId === recipientFor(r).employeeId && p.endDate >= (r.date as Date)))
         throw new InputError(
           `Baris ${line}: Bonus tidak dapat ditambahkan karena tanggal tersebut sudah tercakup payroll yang dibayar.`,
         );
       if (
         manual.some(
-          (m) => m.employeeId === r.crewId && m.date.getTime() === (r.date as Date).getTime(),
+          (m) => m.employeeId === recipientFor(r).employeeId && m.date.getTime() === (r.date as Date).getTime(),
         )
       )
         throw new InputError(
@@ -157,6 +166,7 @@ export async function writeSalesImportBatch(
         select: {
           id: true,
           outletName: true,
+          outletId: true,
           crewId: true,
           crewName: true,
           date: true,
@@ -175,8 +185,8 @@ export async function writeSalesImportBatch(
       data: earned.map((r, i) => ({
         id: ids[i],
         postingKey: `OUTLET-BONUS:${r.id}`,
-        employeeId: r.crewId,
-        employeeName: r.crewName,
+        employeeId: recipientFor(r).employeeId,
+        employeeName: recipientFor(r).employeeName,
         date: r.date,
         kind: "BONUS_EARNED",
         amount: r.bonusAmount!,

@@ -66,7 +66,7 @@ function panelHeight(p: SharePanel, noteHeight: number) {
             cell.reduce(
               (n, e) =>
                 n +
-                (wrap(e.name + (e.backup ? " [L]" : " [R]"), dw).length +
+                (wrap(e.name + (e.training ? " [T]" : e.backup ? " [L]" : " [R]"), dw).length +
                   wrap(e.hours, dw).length) *
                   LH +
                 8,
@@ -183,7 +183,7 @@ export function scheduleSvg(
       const cells = outlet.cells.map((cell) =>
         cell.map((e) => ({
           backup: e.backup,
-          name: wrap(e.name + (e.backup ? " [L]" : " [R]"), dw),
+          name: wrap(e.name + (e.training ? " [T]" : e.backup ? " [L]" : " [R]"), dw),
           hours: wrap(e.hours, dw),
         })),
       );
