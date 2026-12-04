@@ -468,7 +468,7 @@
     },
     {
       "path": "src/app/(workspace)/karyawan/page.tsx",
-      "sha256": "610f2f86ae8a02c66c5a122ef96ecfa975abc0abbab8a6a0ae6f7b8a4a1cc043"
+      "sha256": "6c421e32eeffbb64c2f38c1e17f3efdd940faa8f0152a440b41caea21825dbd7"
     },
     {
       "path": "src/app/(workspace)/kasbon/page.tsx",
@@ -1772,7 +1772,7 @@
     },
     {
       "path": "src/app/api/employees/export/route.ts",
-      "sha256": "87b80b5e5eb1c7c6d6352f544acc4832a304301e7e187cd072690e7c1767dfbe"
+      "sha256": "883d2bc32a414b4e4b8dbb5f3ea93c046ac892a9d56b2dfa5fd4d78679b19401"
     },
     {
       "path": "src/lib/employee-excel.ts",
@@ -1821,6 +1821,10 @@
     {
       "path": "src/components/training-schedule-form.css",
       "sha256": "5db616e75506fd380ad248b89410cbbf30088871d9956c3e69dd226874ba1821"
+    },
+    {
+      "path": "src/lib/employee-status.ts",
+      "sha256": "488305ccaa38a38ed3b14e20a8a900dc38a10289acf8c0fe927ba3d128b421c4"
     }
   ]
 }

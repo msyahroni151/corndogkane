@@ -1,3 +1,4 @@
+import { employeeStatusLabels, employeeStatus, employeeStatusWhere, employeeSearchWhere, parseEmployeeStatus } from "@/lib/employee-status";
 import { managementScope, canOfferLoginRole } from "@/lib/employee-management";
 import { canManageRole, hasAction } from "@/lib/permission-actions";
 import SearchForm from "next/form";
@@ -14,20 +15,25 @@ import { getPrisma } from "@/lib/db";
 async function Content({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string; tersimpan?: string; tambah?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; tersimpan?: string; tambah?: string }>;
 }) {
   const actor = await requireAccess("karyawan");
   const accountRoles = hasAction(actor, "role", "create") ? (await getPrisma().accessRole.findMany({where:{active:true},orderBy:{name:"asc"}})).filter(r => canOfferLoginRole(actor,r)).map(r=>({id:r.id,name:r.name})) : [];
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim().slice(0, 100) : "";
-  const where = {isTrainee:false, ...(q
-    ? {
-        OR: ["id", "fullName", "employeeCode", "department"].map((key) => ({
-          [key]: { contains: q, mode: "insensitive" as const },
-        })),
-      }
-    : {})};
-  const [rows, count] = await Promise.all([
+  const status = parseEmployeeStatus(params.status);
+  const searchWhere = employeeSearchWhere(q);
+  const where = { ...searchWhere, ...employeeStatusWhere(status) };
+  const filterUrl = (selected: typeof status, keyword = q) => {
+    const query = new URLSearchParams();
+    if (keyword) query.set("q", keyword);
+    if (selected !== "ALL") query.set("status", selected);
+    return query.size ? "/karyawan?" + query : "/karyawan";
+  };
+  const exportQuery = new URLSearchParams();
+  if (q) exportQuery.set("q", q);
+  if (status !== "ALL") exportQuery.set("status", status);
+  const [rows, count, groups] = await Promise.all([
     getPrisma().employee.findMany({
       where,
       orderBy: { fullName: "asc" },
@@ -39,11 +45,18 @@ async function Content({
         joinedAt: true,
         position: true,
         activityStatus: true,
+        active: true,
         updatedAt: true,
       },
     }),
     getPrisma().employee.count({ where }),
+    getPrisma().employee.groupBy({ by: ["active", "activityStatus"], where: searchWhere, _count: { _all: true } }),
   ]);
+  const counts = { ALL: 0, AKTIF: 0, RESIGN: 0, BLACKLIST: 0 };
+  for (const group of groups) {
+    counts.ALL += group._count._all;
+    counts[employeeStatus(group)] += group._count._all;
+  }
   return (
     <>
       <section className="panel mt-7 overflow-hidden">
@@ -58,6 +71,7 @@ async function Content({
               scroll={false}
               className="flex min-w-0 max-w-full items-center gap-2"
             >
+              {status !== "ALL" && <input type="hidden" name="status" value={status} />}
               <input
                 name="q"
                 aria-label="Cari karyawan"
@@ -67,7 +81,7 @@ async function Content({
               />
               <button className="button-secondary">Cari</button>
             </SearchForm>
-            {hasAction(actor, "karyawan", "export") && <a className="button-secondary" href={`/api/employees/export${q ? `?q=${encodeURIComponent(q)}` : ""}`} download>Ekspor Excel</a>}
+            {hasAction(actor, "karyawan", "export") && <a className="button-secondary" href={`/api/employees/export${exportQuery.size ? "?" + exportQuery : ""}`} download>Ekspor Excel</a>}
             <FormDialog
               key={params.tambah || "closed"}
               title="Tambah Karyawan Baru"
@@ -80,15 +94,24 @@ async function Content({
               <EmployeeForm accountRoles={accountRoles} management={managementScope(actor)} />
             </FormDialog>
             {q && (
-              <Link href="/karyawan" className="button-secondary">
+              <Link href={filterUrl(status, "")} className="button-secondary">
                 Reset
               </Link>
             )}
           </div>
         </div>
+        <nav aria-label="Filter status karyawan" className="flex flex-wrap gap-x-2 border-b border-slate-200 px-5">
+          {(Object.keys(employeeStatusLabels) as (typeof status)[]).map(filter => (
+            <Link key={filter} href={filterUrl(filter)} prefetch={false} scroll={false} aria-current={status === filter ? "page" : undefined}
+              className={`inline-flex items-center gap-2 border-b-2 px-2 py-3 text-xs whitespace-nowrap ${status === filter ? "border-emerald-700 font-semibold text-emerald-900" : "border-transparent text-slate-600 hover:text-emerald-800"}`}>
+              {employeeStatusLabels[filter]}
+              <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] text-emerald-800">{counts[filter]}</span>
+            </Link>
+          ))}
+        </nav>
         {rows.length ? (
           <div className="relative overflow-x-auto">
-            <SortableTable className="w-full min-w-[720px] text-left text-xs">
+            <SortableTable key={status + "|" + q} className="w-full min-w-[720px] text-left text-xs">
               <thead className="border-b border-slate-200 bg-slate-50/70 text-[10px] uppercase tracking-wider text-slate-500">
                 <tr>
                   {["Nama Karyawan", "Jabatan", "Kontak", "Status", "Aksi"].map((name) => (
@@ -167,9 +190,9 @@ async function Content({
                     </td>
                     <td className="whitespace-nowrap px-5 py-5">
                       <span
-                        className={`inline-flex rounded-full border px-3 py-1 text-[10px] font-medium ${row.activityStatus === "BLACKLIST" ? "border-red-200 bg-red-50 text-red-700" : row.activityStatus === "AKTIF" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-500"}`}
+                        className={`inline-flex rounded-full border px-3 py-1 text-[10px] font-medium ${employeeStatus(row) === "BLACKLIST" ? "border-red-200 bg-red-50 text-red-700" : employeeStatus(row) === "AKTIF" ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-slate-200 bg-slate-50 text-slate-500"}`}
                       >
-                        {row.activityStatus}
+                        {employeeStatusLabels[employeeStatus(row)]}
                       </span>
                     </td>
                     <td className="px-5 py-5">
@@ -192,11 +215,11 @@ async function Content({
         ) : (
           <div className="px-6 py-16 text-center">
             <h2 className="text-xl font-bold">
-              {q ? "Tidak ada hasil pencarian" : "Belum ada data karyawan"}
+              {q || status !== "ALL" ? "Tidak ada karyawan yang sesuai" : "Belum ada data karyawan"}
             </h2>
             <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-slate-500">
-              {q
-                ? "Coba kata kunci lain."
+              {q || status !== "ALL"
+                ? "Coba kata kunci atau filter status lain."
                 : "Klik Tambah karyawan untuk mengisi biodata. Impor spreadsheet akan dilakukan pada tahap terpisah."}
             </p>
           </div>
@@ -206,7 +229,7 @@ async function Content({
   );
 }
 export default function Employees(props: {
-  searchParams: Promise<{ q?: string; tersimpan?: string; tambah?: string }>;
+  searchParams: Promise<{ q?: string; status?: string; tersimpan?: string; tambah?: string }>;
 }) {
   return <Content {...props} />;
 }
