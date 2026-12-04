@@ -8,3 +8,7 @@ export function trainingRate(mode: string | null | undefined, outletRate: number
   if (mode && mode !== "INDEPENDENT") throw Error("Jenis training tidak valid.");
   return outletRate;
 }
+
+export function isTrainingLeader(employee: { position: string }) {
+  return ["LEADER CREW", "LEADER AREA", "CREW BACKUP", "AREA SUPERVISOR"].includes(employee.position.trim().toUpperCase());
+}

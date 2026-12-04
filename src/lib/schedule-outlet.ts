@@ -46,8 +46,6 @@ export async function changeLockedScheduleOutlet(
       "Periode ini sudah menjadi arsip payroll dibayar. Outlet tidak dapat diubah.",
     );
   if (record.outletId === outletId) return record;
-  if (record.trainingMode === "WITH_LEADER") throw new ScheduleOutletError("Ubah outlet training bersama leader melalui tabel Jadwal agar pendamping tetap sesuai.");
-  if (await tx.schedule.findFirst({where:{trainingLeaderId:record.employeeId,date:record.date,status:{in:["KERJA","OPENINGAN"]}}})) throw new ScheduleOutletError("Leader masih mendampingi training di outlet ini. Sesuaikan jadwal training terlebih dahulu.");
   if (
     await tx.portalCapture.findFirst({
       where: { scheduleId: record.id, status: "PENDING" },

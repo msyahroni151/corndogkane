@@ -5,8 +5,8 @@ import { managementScope } from "@/lib/employee-management";
 import { allocateBusinessId } from "@/lib/business-id";
 import { getPrisma } from "@/lib/db";
 import { outletHoursForDate } from "@/lib/outlet-settings";
-import { isBackupEmployee, parseCivilDate } from "@/lib/placements";
-import { isWorkingSchedule } from "@/lib/schedules";
+import { parseCivilDate } from "@/lib/placements";
+import { isTrainingLeader } from "@/lib/training";
 import { refreshScheduleViews } from "@/lib/schedule-revalidation";
 import type { FormState } from "@/lib/form-state";
 class TrainingInputError extends Error {}
@@ -53,9 +53,7 @@ export async function saveTrainingSchedule(_: FormState, form: FormData): Promis
         if (!leaderId) throw new TrainingInputError("Pilih leader pendamping.");
         await tx.$executeRaw`SELECT id FROM employees WHERE id=${leaderId} FOR UPDATE`;
         const leader = await tx.employee.findUnique({ where: { id: leaderId } });
-        const assignment = await tx.schedule.findUnique({ where: { employeeId_date: { employeeId: leaderId, date } } });
-        if (!leader?.active || leader.isTrainee || !isBackupEmployee(leader)) throw new TrainingInputError("Pendamping harus Leader Crew aktif.");
-        if (status === "KERJA" && (!assignment || !isWorkingSchedule(assignment.status) || assignment.outletId !== outletId)) throw new TrainingInputError("Leader harus memiliki jadwal kerja di outlet dan tanggal yang sama.");
+        if (!leader?.active || leader.isTrainee || !isTrainingLeader(leader)) throw new TrainingInputError("Pendamping harus Leader Crew aktif.");
       }
       const placement = old ? null : await tx.placement.create({ data: {
         employeeId, employeeName: participant.fullName, role: "REGULER", startDate: date, endDate: date,

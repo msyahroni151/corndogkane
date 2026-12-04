@@ -623,8 +623,6 @@ async function updateDailySchedule(form: FormData, fromAttendance = false, updat
           };
         }
         await checkPortalLeave(tx, targetId, [{ date: record.date, status }]);
-        const supervised = await tx.schedule.findFirst({where:{trainingLeaderId:record.employeeId,date:record.date,status:{in:["KERJA","OPENINGAN"]}}});
-        if (supervised && (!working || outletId !== record.outletId || (get("employeeId") && get("employeeId") !== record.employeeId))) invalid("Leader memiliki peserta training pada jadwal ini. Sesuaikan pendamping peserta terlebih dahulu.");
         const targetCrew = get("employeeId") ? await tx.employee.findUnique({where:{id:get("employeeId")}}) : null;
         if (targetCrew?.isTrainee) invalid("Gunakan pengisian Training untuk peserta training.");
         await tx.schedule.update({
@@ -703,7 +701,6 @@ export async function deleteSchedule(_: FormState, form: FormData): Promise<Form
           })
         )
           invalid("Jadwal sudah memiliki transaksi penjualan dan tidak dapat dihapus.");
-        if (await tx.schedule.findFirst({where:{trainingLeaderId:record.employeeId,date:record.date,status:{in:["KERJA","OPENINGAN"]}}})) invalid("Leader masih mendampingi peserta training. Ubah pendamping peserta sebelum menghapus jadwal leader.");
         await tx.schedule.delete({ where: { id } });
       },
       { timeout: 10000 },

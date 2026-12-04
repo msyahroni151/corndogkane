@@ -1,7 +1,7 @@
 import { requireAccess } from "@/lib/auth";
 import { managementScope } from "@/lib/employee-management";
 import { TrainingScheduleForm } from "@/components/training-schedule-form";
-import { trainingModeLabel } from "@/lib/training";
+import { trainingModeLabel, isTrainingLeader } from "@/lib/training";
 import Link from "next/link";
 import "./schedule-entry-grid.css";
 import { getPrisma } from "@/lib/db";
@@ -54,9 +54,7 @@ export async function ScheduleEntryGrid({ start, area, employee, route }: {
       .map((e) => ({ id: e.id, name: e.employeeCode?.trim() || e.fullName })).sort((a, b) => a.name.localeCompare(b.name, "id"));
   };
   const participants = crew.filter(e => e.isTrainee).map(e => ({id:e.id,name:e.fullName}));
-  function leadersFor(date:string,outletId:string) {
-    return rows.filter(r => r.date.toISOString().slice(0,10) === date && r.outletId === outletId && isWorkingSchedule(r.status) && r.role === "BACKUP" && !r.employee.isTrainee).map(r => ({id:r.employeeId,name:r.employee.employeeCode || r.employeeName}));
-  }
+  const leaderChoices = crew.filter(e => !e.isTrainee && isTrainingLeader(e)).map(e => ({ id:e.id, name:(e.employeeCode || e.fullName) + (leaderHomeAreaName(e.employeeCode) ? ` - ${leaderHomeAreaName(e.employeeCode)}` : "") }));
   function cell(areaId: string, date: string, status: string, outletId = "") {
     const entries = rows.filter((r) => {
       if (r.date.toISOString().slice(0, 10) !== date || (employee && r.employeeId !== employee) || !["REGULER", "BACKUP"].includes(r.role)) return false;
@@ -69,7 +67,7 @@ export async function ScheduleEntryGrid({ start, area, employee, route }: {
       <div className="flex min-h-12 min-w-0 flex-col gap-1.5">
         {entries.map((r) => <FormDialog key={r.id} trigger={<><span className="block font-semibold">{r.employee.employeeCode || r.employeeName} {r.trainingMode ? "[T]" : r.role === "BACKUP" ? "[L]" : "[R]"}</span>{isWorkingSchedule(r.status) && <span className="block text-[9px] font-normal">{timeLabel(r.startMinutes)}–{timeLabel(r.endMinutes)}</span>}{r.trainingMode && <span className="block text-[9px] font-normal">{trainingModeLabel(r.trainingMode)}{r.trainingLeader && ` · ${r.trainingLeader.employeeCode || r.trainingLeader.fullName}`}</span>}</>} title={`Ubah jadwal · ${displayDate(r.date)}`} subtitle={r.outletName || r.areaName || ""}
           triggerClassName={`schedule-crew-label w-full min-w-0 max-w-full whitespace-normal rounded-lg px-1 py-1.5 text-[10px] font-semibold [overflow-wrap:anywhere] hover:ring-1 hover:ring-emerald-500 ${r.role === "BACKUP" ? "bg-emerald-100 text-emerald-950" : "bg-white text-slate-800"}`}>
-          {r.trainingMode ? <TrainingScheduleForm date={date} areaId={areaId} outletId={r.outletId || outletId} dailyRate={r.outletDailyRate || 0} participants={participants} leaders={leadersFor(date,r.outletId || outletId)} edit={{id:r.id,employeeId:r.employeeId,version:r.updatedAt.toISOString(),mode:r.trainingMode,leaderId:r.trainingLeaderId || "",notes:r.notes || "",status:r.status,hasAttendance:!!r.attendance}} /> : <ScheduleForm successRoute={route} crewChoices={[{ id: r.employeeId, name: r.employee.employeeCode || r.employeeName }, ...available(date, areaId, "KERJA", true)]}
+          {r.trainingMode ? <TrainingScheduleForm date={date} areaId={areaId} outletId={r.outletId || outletId} dailyRate={r.outletDailyRate || 0} participants={participants} leaders={leaderChoices} edit={{id:r.id,employeeId:r.employeeId,version:r.updatedAt.toISOString(),mode:r.trainingMode,leaderId:r.trainingLeaderId || "",notes:r.notes || "",status:r.status,hasAttendance:!!r.attendance}} /> : <ScheduleForm successRoute={route} crewChoices={[{ id: r.employeeId, name: r.employee.employeeCode || r.employeeName }, ...available(date, areaId, "KERJA", true)]}
             outlets={outlets.map((o) => ({ id: o.id, name: o.name }))}
             edit={{ id: r.id, employeeId: r.employeeId, areaId, version: r.updatedAt.toISOString(), hasAttendance: !!r.attendance, outletName: r.outletName || "", date: displayDate(r.date), name: r.employeeName, role: r.role, status: r.status, shift: r.shift || "S1", outletId: r.outletId || "", startTime: timeLabel(r.startMinutes), endTime: timeLabel(r.endMinutes), notes: r.notes || "" }} />}
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50 px-6 py-4">
@@ -85,8 +83,8 @@ export async function ScheduleEntryGrid({ start, area, employee, route }: {
           triggerClassName="mt-auto w-full rounded-lg border border-dashed border-slate-300 py-0.5 text-base text-slate-400 hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-700">
           <ScheduleCellForm date={date} status={status} areaId={areaId} outletId={outletId} employees={available(date, areaId, status)} />
         </FormDialog>
-        {status === "KERJA" && canTrain && <FormDialog compact trigger="+ Training" title="Tambah crew training" subtitle={`${displayDate(parseCivilDate(date))} · ${outlets.find(o => o.id === outletId)?.name}`} triggerClassName="w-full rounded-lg border border-dashed border-slate-300 py-1 text-[9px] text-slate-600 hover:border-emerald-600">
-          <TrainingScheduleForm date={date} areaId={areaId} outletId={outletId} dailyRate={outlets.find(o => o.id === outletId)?.dailyRate || 0} participants={participants} leaders={leadersFor(date,outletId)} />
+        {status === "KERJA" && canTrain && <FormDialog trigger="+ Training" title="Tambah crew training" subtitle={`${displayDate(parseCivilDate(date))} · ${outlets.find(o => o.id === outletId)?.name}`} triggerClassName="w-full rounded-lg border border-dashed border-slate-300 py-1 text-[9px] text-slate-600 hover:border-emerald-600">
+          <TrainingScheduleForm date={date} areaId={areaId} outletId={outletId} dailyRate={outlets.find(o => o.id === outletId)?.dailyRate || 0} participants={participants} leaders={leaderChoices} />
         </FormDialog>}
       </div>
     </td>;
