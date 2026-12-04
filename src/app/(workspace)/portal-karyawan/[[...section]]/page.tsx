@@ -1,3 +1,6 @@
+import "@/components/employee-portal.css";
+import { PortalEstimateCard, PortalPayOverview } from "@/components/portal-pay-overview";
+import { loadPortalPayEstimate } from "@/lib/portal-pay-estimate";
 import { usesPhotoAttendance } from "@/lib/photo-attendance";
 import { PortalPhotoAttendance } from "@/components/portal-photo-attendance";
 import { isWorkingSchedule } from "@/lib/schedules";
@@ -33,7 +36,7 @@ function Stat({
   icon: IconName;
 }) {
   return (
-    <div className="panel p-5">
+    <div className="panel portal-stat p-5">
       <div className="flex items-center justify-between gap-3">
         <p className="text-xs uppercase text-slate-500">{label}</p>
         <span className="rounded-xl bg-emerald-50 p-2 text-emerald-700">
@@ -110,7 +113,7 @@ export default async function Page({
   searchParams,
 }: {
   params: Promise<{ section?: string[] }>;
-  searchParams: Promise<{ employee?: string; month?: string }>;
+  searchParams: Promise<{ employee?: string; month?: string; payPeriod?: string; historyPage?: string }>;
 }) {
   const user = await requireUser(),
     section = (await params).section || [],
@@ -142,6 +145,10 @@ export default async function Page({
             employeeCode: true,
             department: true,
             position: true,
+            baseSalary: true,
+            salaryBasis: true,
+            employeeType: true,
+            isTrainee: true,
             active: true,
           },
         })
@@ -152,7 +159,7 @@ export default async function Page({
   const link = (key: string) => "/portal-karyawan" + (key ? "/" + key : "") + selectedQuery;
   const header = (
     <>
-      <div className="panel flex flex-wrap items-center justify-between gap-4 p-5">
+      <div className="panel portal-identity flex flex-wrap items-center justify-between gap-5">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
             Corndog Kane - Portal Karyawan
@@ -199,8 +206,7 @@ export default async function Page({
       </div>
       {preview && (
         <p className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">
-          Mode pratinjau admin: melihat data {employee!.fullName}. Pengajuan dan kamera
-          dinonaktifkan; tindakan pribadi hanya melalui akun karyawan yang bersangkutan.
+          Pratinjau {employee!.employeeCode || employee!.fullName} · Pengajuan dan absensi dilakukan melalui akun karyawan yang bersangkutan.
         </p>
       )}
     </>
@@ -245,7 +251,7 @@ export default async function Page({
       }),
     ]);
     return (
-      <div className="space-y-5">
+      <div className="employee-portal space-y-5">
         {header}
         <div className="grid gap-4 sm:grid-cols-3">
           <Stat
@@ -288,7 +294,7 @@ export default async function Page({
           )}
           <div className="grid gap-4 lg:grid-cols-2">
             {faces.map((f) => (
-              <article key={f.employeeId} className="panel space-y-4 p-5">
+              <article key={f.employeeId} className="panel portal-activity space-y-4 p-5">
                 <h3 className="font-bold">{f.employee.fullName}</h3>
                 <p className="text-xs text-slate-500">
                   Pastikan wajah sesuai identitas karyawan sebelum menyetujui.
@@ -315,7 +321,7 @@ export default async function Page({
           )}
           <div className="grid gap-4 lg:grid-cols-2">
             {captures.map((c) => (
-              <article key={c.id} className="panel space-y-4 p-5">
+              <article key={c.id} className="panel portal-activity space-y-4 p-5">
                 <h3 className="font-bold">
                   {c.employee.fullName} - {c.kind === "IN" ? "Masuk" : "Pulang"}
                 </h3>
@@ -367,7 +373,7 @@ export default async function Page({
           )}
           <div className="grid gap-4 lg:grid-cols-2">
             {leaves.map((l) => (
-              <article key={l.id} className="panel space-y-4 p-5">
+              <article key={l.id} className="panel portal-activity space-y-4 p-5">
                 <h3 className="font-bold">
                   {l.employee.fullName} - {leaveKinds[l.kind]}
                 </h3>
@@ -385,7 +391,7 @@ export default async function Page({
   }
   if (!employee || !employee.active)
     return (
-      <div className="space-y-5">
+      <div className="employee-portal space-y-5">
         {header}
         <section className="panel space-y-3 p-6">
           <h2 className="font-bold">Akun belum terhubung ke karyawan aktif</h2>
@@ -421,7 +427,6 @@ export default async function Page({
         netPay: true,
       },
       orderBy: { endDate: "desc" },
-      take: 24,
     }),
     db.moneyEntry.findMany({
       where: { employeeId: employee.id, kind: { in: ["LOAN", "REPAYMENT"] } },
@@ -482,13 +487,13 @@ export default async function Page({
       orderBy: { date: "asc" },
     }),
   ]);
+  const estimate = tab === "" || tab === "gaji" ? await loadPortalPayEstimate(db, employee, today) : null;
   const approvedLoans = money.filter((m) => m.kind === "LOAN" && m.status === "APPROVED"),
     repayments = money.filter((m) => m.kind === "REPAYMENT" && m.status === "APPROVED"),
     outstanding =
       approvedLoans.reduce((sum, l) => sum + l.amount, 0) -
       repayments.reduce((sum, r) => sum + r.amount, 0),
     pending = money.filter((m) => m.kind === "LOAN" && m.status === "PENDING"),
-    latest = payrolls[0],
     todaySchedule = nearby.find((s) => s.date.toISOString().slice(0, 10) === today),
     present = schedules.filter(
       (s) => s.attendance && ["HADIR", "SETENGAH_HARI"].includes(s.attendance.status),
@@ -560,7 +565,7 @@ export default async function Page({
   if (tab === "persetujuan") {
     const loans = money.filter(m => m.kind === "LOAN");
     const requests = [...loans, ...leaves, ...captures];
-    return <div className="space-y-5">
+    return <div className="employee-portal space-y-5">
       {header}
       <div><h2 className="text-lg font-bold">Status pengajuan saya</h2><p className="mt-1 text-sm text-slate-500">Pantau keputusan pengajuan pribadi Anda. Persetujuan diproses oleh petugas yang berwenang.</p></div>
       <div className="grid gap-3 sm:grid-cols-3">
@@ -583,7 +588,7 @@ export default async function Page({
     </div>;
   }
   return (
-    <div className="space-y-5">
+    <div className="employee-portal space-y-5">
       {header}
       {tab === "" && (
         <>
@@ -608,16 +613,7 @@ export default async function Page({
               }
               icon="location"
             />
-            <Stat
-              label="Gaji terakhir"
-              value={latest ? rupiah(latest.netPay) : "Belum diterbitkan"}
-              note={
-                latest
-                  ? displayDate(latest.startDate) + " - " + displayDate(latest.endDate)
-                  : "Slip muncul setelah payroll dibayar"
-              }
-              icon="coins"
-            />
+            {estimate && <PortalEstimateCard estimate={estimate} href={link("gaji")} />}
             <Stat
               label="Sisa kasbon"
               value={rupiah(outstanding)}
@@ -627,12 +623,12 @@ export default async function Page({
             <Stat
               label="Kehadiran periode ini"
               value={present + " hari"}
-              note="Berdasarkan absensi yang sudah dicatat admin"
+              note="Berdasarkan absensi yang tercatat"
               icon="check"
             />
           </div>
           <div className="grid gap-5 lg:grid-cols-2">
-            <section className="panel space-y-4 p-5">
+            <section className="panel portal-activity space-y-4 p-5">
               <h2 className="font-bold">Aktivitas Hari Ini</h2>
               <p className="text-sm text-slate-500">
                 {displayDate(new Date(today + "T00:00:00Z"))} - WIB
@@ -652,7 +648,7 @@ export default async function Page({
                         {clock(todaySchedule.startMinutes)} - {clock(todaySchedule.endMinutes)} |{" "}
                         {todaySchedule.attendance
                           ? attendanceLabels[todaySchedule.attendance.status]
-                          : "Belum ada absensi disetujui"}
+                          : "Belum absen masuk"}
                       </>
                     ) : todaySchedule.status === "LIBUR" ? (
                       "Hari libur sesuai jadwal Anda."
@@ -671,7 +667,7 @@ export default async function Page({
                 Buka Absensi Saya
               </Link>
             </section>
-            <section className="panel space-y-4 p-5">
+            <section className="panel portal-activity space-y-4 p-5">
               <h2 className="font-bold">Pengajuan Saya</h2>
               <p className="text-sm">
                 Kasbon menunggu: <strong>{pending.length}</strong>
@@ -698,54 +694,7 @@ export default async function Page({
           {scheduleTable}
         </>
       )}
-      {tab === "gaji" && (
-        <>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Stat
-              label="Gaji terakhir"
-              value={latest ? rupiah(latest.netPay) : "Belum tersedia"}
-              note="Gaji bersih yang sudah dibayar"
-              icon="coins"
-            />
-            <Stat
-              label="Periode terakhir"
-              value={latest ? displayDate(latest.endDate) : "-"}
-              note={latest ? "Mulai " + displayDate(latest.startDate) : "Belum ada payroll dibayar"}
-              icon="calendar"
-            />
-            <Stat
-              label="Tanggal pembayaran"
-              value={
-                latest?.paidAt ? displayDate(new Date(todayWib(latest.paidAt) + "T00:00:00Z")) : "-"
-              }
-              note="Waktu pembayaran tercatat oleh admin"
-              icon="check"
-            />
-          </div>
-          <p className="text-sm text-slate-500">
-            Menampilkan 24 slip terbaru yang sudah dibayar. Draft dan payroll dibatalkan tidak
-            ditampilkan.
-          </p>
-          <Table
-            heads={["Slip", "Periode", "Gaji Bersih", "Dibayar", "Rincian"]}
-            empty="Belum ada slip gaji yang diterbitkan untuk Anda."
-            rows={payrolls.map((p) => [
-              p.id,
-              displayDate(p.startDate) + " - " + displayDate(p.endDate),
-              <strong key="net">{rupiah(p.netPay)}</strong>,
-              p.paidAt ? displayDate(new Date(todayWib(p.paidAt) + "T00:00:00Z")) : "-",
-              <Link
-                key="slip"
-                href={`/payroll/slip/${encodeURIComponent(p.id)}?from=portal`}
-                prefetch={false}
-                className="button-secondary whitespace-nowrap"
-              >
-                Lihat Slip Gaji
-              </Link>,
-            ])}
-          />
-        </>
-      )}
+      {tab === "gaji" && estimate && <PortalPayOverview estimate={estimate} payrolls={payrolls} selectedPeriod={query.payPeriod} historyPage={query.historyPage} previewEmployee={preview ? employee.id : undefined} />}
       {tab === "kasbon" && (
         <>
           <div className="grid gap-4 sm:grid-cols-3">
@@ -769,7 +718,7 @@ export default async function Page({
             />
           </div>
           {!preview && (
-            <section className="panel space-y-4 p-5">
+            <section className="panel portal-activity space-y-4 p-5">
               <h2 className="font-bold">Pengajuan Kasbon</h2>
               <PortalLoanForm requestKey={randomUUID()} />
             </section>
@@ -905,7 +854,7 @@ export default async function Page({
       {tab === "cuti" && (
         <>
           {!preview && (
-            <section className="panel space-y-4 p-5">
+            <section className="panel portal-activity space-y-4 p-5">
               <h2 className="font-bold">Ajukan Cuti / Izin / Libur</h2>
               <PortalLeaveForm requestKey={randomUUID()} today={today} />
             </section>

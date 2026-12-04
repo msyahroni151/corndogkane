@@ -1,0 +1,12 @@
+.employee-portal { --portal-ink: #244e3e; }
+.employee-portal .panel { border-color: #e1e9e4; border-radius: 20px; box-shadow: 0 3px 14px rgb(23 56 43 / 2%); }
+.employee-portal .portal-identity { background: linear-gradient(115deg,#fff 55%,#edf5ef); padding: 26px; }
+.employee-portal .portal-stat { min-width: 0; border-radius: 18px; }
+.employee-portal .portal-stat--pay { background: linear-gradient(130deg,#214b3b,#47715b); border-color: #315e49; color: #fff; transition: transform .2s,box-shadow .2s; }
+.employee-portal .portal-stat--pay:hover { transform: translateY(-2px); box-shadow: 0 10px 22px rgb(26 66 48 / 12%); }
+.portal-pay-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 28px; padding: 28px; color: white; background: linear-gradient(120deg,#214b3b,#48745e); }
+.portal-eyebrow { display: inline-block; padding: 5px 9px; border: 1px solid #ffffff40; border-radius: 99px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; }
+.portal-paid-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px; padding: 22px 24px; }
+.employee-portal .portal-activity { background: linear-gradient(145deg,#fff,#f7faf8); }
+@media(max-width:639px) { .employee-portal .portal-identity { padding:20px; } .portal-pay-banner { padding:22px; } .portal-paid-row { display:grid; padding:20px; } .employee-portal .portal-stat { padding:16px; } .employee-portal .portal-stat--pay p.text-2xl { font-size: 21px; } }
+@media(prefers-reduced-motion:reduce) { .employee-portal .portal-stat--pay { transition:none; } }

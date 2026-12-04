@@ -516,7 +516,7 @@
     },
     {
       "path": "src/app/(workspace)/portal-karyawan/[[...section]]/page.tsx",
-      "sha256": "ecf4ed4a5fb758a211b42123da0ad82f01c89e12f15a27d8be54ee923a941d13"
+      "sha256": "1bcbdc42d90619949409f83829e3dc28f6e4fabe8f1ad80eeb5cf95414cd7c93"
     },
     {
       "path": "src/app/(workspace)/pos/draft/page.tsx",
@@ -1861,6 +1861,22 @@
     {
       "path": "prisma/migrations/20261205130000_crew_remove_hr_access/migration.sql",
       "sha256": "8c55fb5bbbc38840b6cd491e39c3e5f719782996bdaeeb2f7bff5ea838cbbefa"
+    },
+    {
+      "path": "src/lib/portal-pay-estimate.ts",
+      "sha256": "fd1b80ac77be8207ae2252a29c6603a0253dbcac81a01d0fda9cf4950ea15ea1"
+    },
+    {
+      "path": "src/components/portal-pay-overview.tsx",
+      "sha256": "50fd49e581e9031b8f1a8383dc4915e9f2cd5da4c16da6ad5206760b3b9be471"
+    },
+    {
+      "path": "src/components/employee-portal.css",
+      "sha256": "8c747160b4c17284793d9e296fbc4f33f1d773672af3a5c94bb6be7d36b05ede"
+    },
+    {
+      "path": "scripts/verify-portal-pay-estimate.ts",
+      "sha256": "e22c7fb67c3be7341a828b7c24c1fe1e5cfae64bbd43b2b8a3565fb1658c9acc"
     }
   ]
 }
