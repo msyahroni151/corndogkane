@@ -22,6 +22,7 @@ import {
 } from "@/lib/receipt-templates";
 import { APP_TIME_ZONE } from "@/lib/local-date";
 import { rupiah } from "@/lib/money";
+import { selectPosOutlet } from "@/app/(workspace)/pos/actions";
 export type PosOutlet = { id: string; name: string; areaName: string; reference?: boolean };
 type Receipt = {
   dateISO: string;
@@ -60,11 +61,13 @@ export function PosCashier({
   crews,
   today,
   employeeId,
+  initialOutletId,
 }: {
   catalog: PosProduct[];
   crews: { id: string; name: string; outletIds: string[] }[];
   today: string;
   employeeId?: string;
+  initialOutletId?: string;
   userId: string;
   userName: string;
   outlets: PosOutlet[];
@@ -80,7 +83,7 @@ export function PosCashier({
       (assigned.length === 1 ? assigned[0].id : "")
     );
   }
-  const [crewId, setCrewId] = useState(() => scheduledCrew(outlets[0]?.id || ""));
+  const [crewId, setCrewId] = useState(() => scheduledCrew(initialOutletId || outlets[0]?.id || ""));
   const [pending, setPending] = useState(false),
     [recoveryError, setRecoveryError] = useState(false);
   const attempt = useRef<SaleInput | null>(null),
@@ -172,7 +175,7 @@ export function PosCashier({
   const [cart, setCart] = useState<CartItem[]>([]);
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [method, setMethod] = useState<PaymentMethod>("TUNAI");
-  const [outletId, setOutletId] = useState(outlets[0]?.id || "");
+  const [outletId, setOutletId] = useState(initialOutletId || outlets[0]?.id || "");
   const [now, setNow] = useState<Date | null>(null);
   const [error, setError] = useState("");
   const [cash, setCash] = useState("");
@@ -184,6 +187,10 @@ export function PosCashier({
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const outlet = outlets.find((item) => item.id === outletId);
+  useEffect(() => {
+    if (!outletId) return;
+    selectPosOutlet(outletId).catch(() => setError("Pilihan outlet belum tersimpan. Pilih ulang outlet sebelum membuka Riwayat Pesanan."));
+  }, [outletId]);
   useEffect(() => {
     const tick = () => setNow(new Date());
     queueMicrotask(tick);

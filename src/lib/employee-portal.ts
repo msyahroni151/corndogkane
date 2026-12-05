@@ -4,6 +4,7 @@ import { parseCivilDate, todayWib } from "@/lib/placements";
 export const portalTabs = [
   { key: "", label: "Beranda", icon: "dashboard" },
   { key: "gaji", label: "Gaji Saya", icon: "coins" },
+  { key: "bonus", label: "Bonus", icon: "gift" },
   { key: "kasbon", label: "Kasbon Saya", icon: "wallet" },
   { key: "jadwal", label: "Jadwal Saya", icon: "calendar" },
   { key: "absensi", label: "Absensi Saya", icon: "check" },

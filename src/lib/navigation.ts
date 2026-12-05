@@ -50,6 +50,7 @@ export const inventoryMenu: MenuItem[] = [
 export const employeePortalMenu: MenuItem[] = [
   { href: "/portal-karyawan", name: "Beranda", icon: "dashboard" },
   { href: "/portal-karyawan/gaji", name: "Gaji Saya", icon: "coins" },
+  { href: "/portal-karyawan/bonus", name: "Bonus", icon: "gift" },
   { href: "/portal-karyawan/kasbon", name: "Kasbon", icon: "wallet" },
   { href: "/portal-karyawan/jadwal", name: "Shift", icon: "calendar" },
   { href: "/portal-karyawan/absensi", name: "Absen", icon: "scan-face" },

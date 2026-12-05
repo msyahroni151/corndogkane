@@ -5,7 +5,7 @@ import { PosHistoryDate } from "@/components/pos-history-date";
 import { APP_TIME_ZONE } from "@/lib/local-date";
 import "@/components/pos-history.css";
 
-export function PosHistoryHeader({ date, draft, live, userName }: { date: string; draft: boolean; live: boolean; userName: string }) {
+export function PosHistoryHeader({ date, draft, live, userName, outletName }: { date: string; draft: boolean; live: boolean; userName: string; outletName?: string }) {
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => {
     const tick = () => setNow(new Date());
@@ -15,7 +15,7 @@ export function PosHistoryHeader({ date, draft, live, userName }: { date: string
   }, []);
   const selectedDate = new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "short", year: "numeric", timeZone: APP_TIME_ZONE }).format(new Date(date + "T00:00:00Z"));
   return <section aria-label="Informasi riwayat pesanan" className="panel pos-history-header">
-    <div className="pos-history-brand"><span className="pos-history-brand-icon"><UiIcon name="receipt" size={23} /></span><div><h2>CORNDOG KANE</h2><p className="pos-history-kicker">RIWAYAT PESANAN</p><span className="pos-history-date-chip"><UiIcon name="calendar" size={13} />{selectedDate}</span></div></div>
+    <div className="pos-history-brand"><span className="pos-history-brand-icon"><UiIcon name="receipt" size={23} /></span><div><h2>CORNDOG KANE</h2><p className="pos-history-kicker">RIWAYAT PESANAN</p>{outletName && <p className="pos-history-outlet">{outletName}</p>}<span className="pos-history-date-chip"><UiIcon name="calendar" size={13} />{selectedDate}</span></div></div>
     <div className="pos-history-controls">
       <PosHistoryDate date={date} draft={draft} live={live} />
       <div className="pos-history-clock"><small>Waktu sekarang</small><time dateTime={now?.toISOString()}>{now ? new Intl.DateTimeFormat("id-ID", { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZone: APP_TIME_ZONE }).format(now).replace(/\./g, ":") : "--:--:--"} WIB</time><span>{now ? new Intl.DateTimeFormat("id-ID", { weekday: "short", day: "2-digit", month: "short", year: "numeric", timeZone: APP_TIME_ZONE }).format(now) : ""}</span></div>

@@ -516,7 +516,7 @@
     },
     {
       "path": "src/app/(workspace)/portal-karyawan/[[...section]]/page.tsx",
-      "sha256": "cd61c2aab32cea3d74c8a89805d6d61c2d5aba285d92494a3ea572fa155a44f7"
+      "sha256": "6bcf9cc1418fcd5cf9f22c709ee916aaf02cebbb6381d6aeafee5dd617523bab"
     },
     {
       "path": "src/app/(workspace)/pos/draft/page.tsx",
@@ -524,7 +524,7 @@
     },
     {
       "path": "src/app/(workspace)/pos/page.tsx",
-      "sha256": "4c78cc43c67c7be8157e337d25bfd0d94978158ed0b2390b763b28d65a197618"
+      "sha256": "20dcc178eeee3878a453524dcb29a1ae562b0e7fa07dff851e048def90f578eb"
     },
     {
       "path": "src/app/(workspace)/produksi-gudang/page.tsx",
@@ -1104,7 +1104,7 @@
     },
     {
       "path": "src/components/pos-cashier.tsx",
-      "sha256": "5032dcccd701022b69d0038141ddabfb471df0f0da51699a2bba3d05af9c886e"
+      "sha256": "9039e1f0b2eeeb0acda39c5b3d40b5ff75852198c40f264e837e5614f4d415a2"
     },
     {
       "path": "src/components/pos-open-transactions.tsx",
@@ -1244,7 +1244,7 @@
     },
     {
       "path": "src/components/workspace-heading.tsx",
-      "sha256": "2cbe3339f9c366181e98f11d66de5cb713d4a9d0a12c34789d3751bff016e54f"
+      "sha256": "7718b1d9765df4dde99b98722effaeea996fe7fefffa1e2682f59086248c5fe0"
     },
     {
       "path": "src/lib/asset-code.ts",
@@ -1316,7 +1316,7 @@
     },
     {
       "path": "src/lib/employee-portal.ts",
-      "sha256": "b264b8137343722f02d77d3599b40c9c858f50007bbfee2a1ba606b68f399c11"
+      "sha256": "e311d5a4b2e879f8a26bae736b30dc3c9f8df97ebbcc9ab18e366f57675a1bca"
     },
     {
       "path": "src/lib/financial-report-excel.ts",
@@ -1388,7 +1388,7 @@
     },
     {
       "path": "src/lib/navigation.ts",
-      "sha256": "d4df892e8ea75c7b456c815a00eb20f88e39326e5a6f42bd3a9ee6156abfcdec"
+      "sha256": "25b49815e3dd1e14ba733a8a28632a438825d27e9c377250ea46825fe1c0d60f"
     },
     {
       "path": "src/lib/operational-expenses.ts",
@@ -1888,11 +1888,11 @@
     },
     {
       "path": "src/app/(workspace)/pos/riwayat/page.tsx",
-      "sha256": "94fe1033514963d3f2c6f4bee73cf04f8d7327cbb92a56d4612acf9ca02f3ce8"
+      "sha256": "01da34ad79733dbb7e3b9a6de0a35e1257196ee98905edc5128aa7b84e6da458"
     },
     {
       "path": "src/components/pos-history.css",
-      "sha256": "c30d1eea32da002c49152c182f2ac949c11d136970c7c02e77c1abe33953a3ca"
+      "sha256": "0a7edf843fbc5298bc7ee4a8246b15cde7b3ddedc2c725279549c844e998e14f"
     },
     {
       "path": "src/components/pos-history-date.tsx",
@@ -1900,7 +1900,7 @@
     },
     {
       "path": "src/components/pos-history-header.tsx",
-      "sha256": "b2c96d2f06ad0691f0d169c032aafc62e1d62154e0ae88c167f8acb4cf5ca100"
+      "sha256": "7c93075d013b52b5d32ad5d31b0f6ceb9b3560c54d66fbd859910fd6441c36b0"
     },
     {
       "path": "src/components/pos-history-summary.tsx",
@@ -1909,6 +1909,14 @@
     {
       "path": "src/components/attendance-gps.tsx",
       "sha256": "bc31374aac43adb5c5f9644ac41df27e70990e70fbefb171ca770b687d0e22fe"
+    },
+    {
+      "path": "src/app/(workspace)/pos/actions.ts",
+      "sha256": "1835e44f20f10336cc4b440481ec1c2ed33b8a1fc752b771a532de8a6277e267"
+    },
+    {
+      "path": "src/lib/pos-outlet-preference.ts",
+      "sha256": "55f56810c74c850b5893509ac4aab704b6619841232aa18c7b6d380bccfa8148"
     }
   ]
 }

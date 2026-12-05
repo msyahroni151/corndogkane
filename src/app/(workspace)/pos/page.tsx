@@ -10,6 +10,8 @@ import { todayWib, parseCivilDate } from "@/lib/placements";
 import { canRecordOutletCrew } from "@/lib/outlet-operations";
 import Link from "next/link";
 import { hasCashierCheckIn } from "@/lib/pos-attendance";
+import { cookies } from "next/headers";
+import { posOutletCookie } from "@/lib/pos-outlet-preference";
 export default async function PosPage({
   searchParams,
 }: {
@@ -70,6 +72,8 @@ export default async function PosPage({
         },
       });
   const outlets = masters.map((o) => ({ id: o.id, name: o.name, areaName: o.area.name }));
+  const preferredOutlet = (await cookies()).get(posOutletCookie(user.id))?.value;
+  const initialOutletId = outlets.find(outlet => outlet.id === preferredOutlet)?.id || outlets[0]?.id || "";
   const crews = employees.filter(canRecordOutletCrew).map((e) => ({
     id: e.id,
     name: e.fullName + (e.employeeCode ? " · " + e.employeeCode : ""),
@@ -95,6 +99,7 @@ export default async function PosPage({
         userId={user.id}
         userName={user.name}
         outlets={outlets}
+        initialOutletId={initialOutletId}
         draftId={draftId}
         canUseDrafts={hasAction(user, "pos", "create")}
       />

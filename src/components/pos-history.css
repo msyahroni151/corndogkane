@@ -40,3 +40,21 @@
  .pos-history-cashier-avatar { grid-row:1/3; }
  .pos-history-cashier strong { height:auto; min-height:20px; }
 }
+.pos-history-outlet { margin-top:5px; color:#53715c; font-size:12px; font-weight:600; overflow-wrap:anywhere; }
+.pos-history-table { min-width:680px; table-layout:fixed; }
+.pos-history-table th { padding:15px 18px; background:#f2f6f3; color:#718478; font-size:11px; font-weight:600; }
+.pos-history-table td { padding:16px 18px; border-top:1px solid #e9efeb; vertical-align:top; overflow-wrap:anywhere; }
+.pos-history-table th:first-child { width:27%; }
+.pos-history-table th:nth-child(2) { width:22%; }
+.pos-history-table th:nth-child(3) { width:15%; }
+.pos-history-table th:nth-child(4) { width:16%; }
+.pos-history-table th:last-child { width:20%; }
+.pos-history-table tbody tr:hover { background:#fafcfb; }
+.pos-history-order-id { display:block; font-size:11px; color:#4e6c59; }
+.pos-history-cashier-cell { font-size:12px; }
+.pos-history-order-details summary { cursor:pointer; color:#367253; font-size:12px; font-weight:600; }
+.pos-history-order-details[open] { min-width:0; }
+.pos-history-order-items { margin-top:12px; font-size:11px; }
+.pos-history-order-items li { display:flex; flex-wrap:wrap; justify-content:space-between; gap:5px 10px; padding:7px 0; border-bottom:1px solid #e9efeb; }
+.pos-history-order-items small { display:block; color:#8a978e; margin-top:3px; }
+.pos-history-order-items p { margin-top:10px; color:#75897d; line-height:1.7; }

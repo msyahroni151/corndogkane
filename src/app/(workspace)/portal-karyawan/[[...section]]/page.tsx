@@ -15,6 +15,7 @@ import { hasPermission } from "@/lib/permissions";
 import { getPrisma } from "@/lib/db";
 import { todayWib, displayDate } from "@/lib/placements";
 import { rupiah, moneyStatuses } from "@/lib/money";
+import { bonusStartDate } from "@/lib/bonus-period";
 import { portalTabs, portalStatuses, leaveKinds, clock, portalWindow } from "@/lib/employee-portal";
 import { attendanceLabels, attendanceSummary } from "@/lib/attendance";
 import { UiIcon, type IconName } from "@/components/ui-icon";
@@ -162,6 +163,7 @@ export default async function Page({
   const pageDetails: Record<string, [string, string]> = {
     "": ["Ringkasan hari ini", "Jadwal, estimasi gaji, dan pengajuan Anda dalam satu tempat."],
     gaji: ["Gaji saya", "Pantau estimasi periode berjalan dan lihat slip gaji yang sudah dibayar."],
+    bonus: ["Bonus saya", "Lihat saldo bonus, bonus yang diperoleh, dan riwayat pembayarannya."],
     kasbon: ["Kasbon saya", "Ajukan kebutuhan dana dan pantau sisa kasbon beserta pembayarannya."],
     jadwal: ["Jadwal saya", "Lihat lokasi bertugas, jam kerja, dan hari libur pada periode pilihan."],
     absensi: ["Absensi saya", "Catat masuk dan pulang, lalu periksa riwayat kehadiran Anda."],
@@ -430,6 +432,40 @@ export default async function Page({
         </section>
       </div>
     );
+  if (tab === "bonus") {
+    const asOf = new Date(today + "T00:00:00Z");
+    const start = new Date(month + "-01T00:00:00Z"), end = new Date(start);
+    end.setUTCMonth(end.getUTCMonth() + 1);
+    const bonusWhere = { employeeId: employee.id, kind: { in: ["BONUS_EARNED", "BONUS_WITHDRAWAL"] as ("BONUS_EARNED" | "BONUS_WITHDRAWAL")[] }, date: { gte: bonusStartDate(), lte: asOf } };
+    const periodWhere = { ...bonusWhere, date: { gte: start > bonusStartDate() ? start : bonusStartDate(), lt: end, lte: asOf } };
+    const [totals, count] = await Promise.all([
+      db.moneyEntry.groupBy({ by: ["kind"], where: { ...bonusWhere, status: "APPROVED" }, _sum: { amount: true } }),
+      db.moneyEntry.count({ where: periodWhere }),
+    ]);
+    const earned = totals.find(row => row.kind === "BONUS_EARNED")?._sum.amount || 0;
+    const paid = totals.find(row => row.kind === "BONUS_WITHDRAWAL")?._sum.amount || 0;
+    const pages = Math.max(1, Math.ceil(count / 20));
+    const page = Math.min(pages, Math.max(1, Number.isSafeInteger(Number(query.historyPage)) ? Number(query.historyPage) : 1));
+    const entries = await db.moneyEntry.findMany({ where: periodWhere, orderBy: [{ date: "desc" }, { createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * 20, take: 20, select: { id: true, date: true, kind: true, amount: true, status: true, notes: true } });
+    const historyLink = (n: number) => { const q = new URLSearchParams({ month }); if (preview) q.set("employee", employee.id); if (n > 1) q.set("historyPage", String(n)); return "/portal-karyawan/bonus?" + q; };
+    return <div className="employee-portal space-y-5">
+      {header}{intro}
+      <section className="grid gap-3 sm:grid-cols-3" aria-label="Ringkasan bonus pribadi">
+        <Stat label="Sisa bonus" value={rupiah(earned - paid)} note="Bonus tercatat yang belum dibayarkan" icon="gift" />
+        <Stat label="Bonus diperoleh" value={rupiah(earned)} note="Total bonus disetujui sampai hari ini" icon="coins" />
+        <Stat label="Bonus dibayarkan" value={rupiah(paid)} note="Pembayaran bonus langsung atau melalui payroll" icon="wallet" />
+      </section>
+      <p className="text-xs text-slate-500">Saldo bonus mengikuti catatan bonus sejak 1 November 2026. Pembayaran bonus melalui payroll sudah mengurangi saldo.</p>
+      <section className="space-y-4" aria-label="Riwayat bonus pribadi">
+        <SearchForm action="" prefetch={false} scroll={false} className="panel flex flex-wrap items-center justify-between gap-4 p-5">
+          <div><h2 className="font-bold">Riwayat bonus</h2><p className="mt-1 text-xs text-slate-500">{count} catatan pada bulan pilihan</p></div>
+          <div className="flex max-w-full flex-wrap items-end gap-2">{preview && <input type="hidden" name="employee" value={employee.id} />}<label className="field"><span className="text-xs">Bulan bonus</span><input aria-label="Bulan bonus" type="month" name="month" defaultValue={month} required /></label><button className="button-secondary">Tampilkan</button></div>
+        </SearchForm>
+        <Table heads={["Tanggal", "Jenis", "Nominal", "Status", "Keterangan"]} empty="Belum ada riwayat bonus pada bulan ini." rows={entries.map(entry => [displayDate(entry.date), entry.kind === "BONUS_EARNED" ? "Bonus omset" : "Pembayaran bonus", <strong key={entry.id} className={entry.kind === "BONUS_EARNED" ? "text-emerald-700" : "text-slate-700"}>{entry.kind === "BONUS_EARNED" ? "+ " : "− "}{rupiah(entry.amount)}</strong>, <Badge key={entry.id + "status"} status={entry.status} />, entry.notes || "—"])} />
+        {pages > 1 && <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500"><span>Halaman {page} dari {pages}</span><div className="flex gap-2">{page > 1 && <Link className="button-secondary" href={historyLink(page - 1)}>Sebelumnya</Link>}{page < pages && <Link className="button-secondary" href={historyLink(page + 1)}>Berikutnya</Link>}</div></div>}
+      </section>
+    </div>;
+  }
   const start = new Date(month + "-01T00:00:00Z"),
     end = new Date(start);
   end.setUTCMonth(end.getUTCMonth() + 1);

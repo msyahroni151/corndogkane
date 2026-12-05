@@ -93,6 +93,11 @@ const headings: Record<string, { title: string; description: string; icon: IconN
     description: "Portal Karyawan - Pengajuan, pembayaran, dan sisa kasbon pribadi.",
     icon: "wallet",
   },
+  "/portal-karyawan/bonus": {
+    title: "Bonus",
+    description: "Portal Karyawan - Saldo dan riwayat bonus pribadi.",
+    icon: "gift",
+  },
   "/portal-karyawan/jadwal": {
     title: "Shift",
     description: "Portal Karyawan - Jadwal dan lokasi bertugas Anda.",

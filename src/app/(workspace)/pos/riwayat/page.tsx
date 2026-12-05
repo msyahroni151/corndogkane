@@ -10,6 +10,8 @@ import { PosHistorySummary } from "@/components/pos-history-summary";
 import { PosHistoryHeader } from "@/components/pos-history-header";
 import { loadPosCatalog } from "@/lib/pos-catalog";
 import { UiIcon } from "@/components/ui-icon";
+import { cookies } from "next/headers";
+import { posOutletCookie } from "@/lib/pos-outlet-preference";
 
 export default async function OrderHistoryPage({ searchParams }: { searchParams: Promise<{ date?: string; status?: string; page?: string }> }) {
   const user = await requireAccess("pos");
@@ -20,12 +22,19 @@ export default async function OrderHistoryPage({ searchParams }: { searchParams:
     try { parseCivilDate(query.date); date = query.date; } catch { invalidDate = true; }
   }
   const db = getPrisma();
-  const where = { date: parseCivilDate(date), source: "POS", ...(!hasPermission(user, "monitoring-outlet") ? { createdById: user.id } : {}) };
+  const preferredOutlet = (await cookies()).get(posOutletCookie(user.id))?.value;
+  const mayViewOutlet = preferredOutlet && (hasPermission(user, "monitoring-outlet") ||
+    await db.saleTransaction.findFirst({ where: { outletId: preferredOutlet, source: "POS", createdById: user.id }, select: { id: true } }) ||
+    await db.schedule.findFirst({ where: { outletId: preferredOutlet, employeeId: user.employeeId || "NONE" }, select: { id: true } }));
+  const outlet = preferredOutlet && mayViewOutlet ? await db.outlet.findUnique({ where: { id: preferredOutlet }, select: { id: true, name: true } }) : null;
+  if (!outlet) return <section className="panel space-y-4 p-6"><h2 className="text-lg font-bold">Pilih outlet di POS Kasir</h2><p className="text-sm text-slate-500">Riwayat transaksi mengikuti outlet yang Anda pilih di POS Kasir.</p><Link className="button-primary" href="/pos">Buka POS Kasir</Link></section>;
+  const where = { outletId: outlet.id, date: parseCivilDate(date), source: "POS", ...(!hasPermission(user, "monitoring-outlet") ? { createdById: user.id } : {}) };
   const [count, channels, operations, saleOutlets] = await Promise.all([
     db.saleTransaction.count({ where }),
     db.saleTransaction.groupBy({ by: ["method"], where, _sum: { total: true } }),
     db.outletOperation.findMany({ where: {
       date: parseCivilDate(date),
+      outletId: outlet.id,
       ...(!hasPermission(user, "monitoring-outlet") ? { OR: [
         { crewId: user.employeeId || "NONE" },
         { trainingCrewId: user.employeeId || "NONE" },
@@ -53,21 +62,27 @@ export default async function OrderHistoryPage({ searchParams }: { searchParams:
     return "/pos/riwayat" + (params.size ? "?" + params : "");
   };
   return <div className="space-y-5">
-    <PosHistoryHeader date={date} draft={draft} live={!query.date || invalidDate} userName={user.name} />
+    <PosHistoryHeader date={date} draft={draft} live={!query.date || invalidDate} userName={user.name} outletName={outlet.name} />
     {invalidDate && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Tanggal tidak valid. Menampilkan pesanan hari ini.</p>}
     <nav aria-label="Status pesanan" className="flex gap-2 border-b border-slate-200">
       <Link href={href(false)} aria-current={!draft ? "page" : undefined} className={`px-4 py-3 text-sm font-semibold ${!draft ? "border-b-2 border-emerald-700 text-emerald-800" : "text-slate-500"}`}>Transaksi Selesai <span className="ml-1 rounded bg-emerald-50 px-2 py-0.5 text-xs">{count}</span></Link>
       <Link href={href(true)} aria-current={draft ? "page" : undefined} className={`px-4 py-3 text-sm font-semibold ${draft ? "border-b-2 border-emerald-700 text-emerald-800" : "text-slate-500"}`}>Draft</Link>
     </nav>
-    {draft ? <PosOpenTransactions userId={user.id} date={date} canResume={hasAction(user, "pos", "create")} catalog={await loadPosCatalog(db)} /> : <>
+    {draft ? <PosOpenTransactions userId={user.id} date={date} outletId={outlet.id} canResume={hasAction(user, "pos", "create")} catalog={await loadPosCatalog(db)} /> : <>
       <PosHistorySummary key={date} totals={{ gross, cash: channelTotal("TUNAI"), qris: channelTotal("QRIS"), shopee: channelTotal("Shopee Food"), grab: channelTotal("Grab Food"), gofood: channelTotal("GoFood"), expenses: expenseTotal, opening: openingCash, outlets: outletCount }} />
-      <p className="text-xs text-slate-500">{count} pesanan · {user.permissions.includes("monitoring-outlet") ? "Seluruh kasir" : "Transaksi Anda"} · Total dihitung dari seluruh halaman pada tanggal pilihan.</p>
-      <section aria-label="Daftar transaksi selesai" className="space-y-3">
-        {sales.map(sale => <article key={sale.id} className="panel p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4"><div className="min-w-0"><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">Selesai</span><h3 className="mt-3 font-semibold">{sale.outlet.name}</h3><p className="mt-1 break-all text-xs text-slate-500">{sale.id}</p><p className="mt-2 text-xs text-slate-500">{sale.createdAt.toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} WIB · {sale.method} · Kasir: {sale.cashierName}</p></div><strong className="text-lg text-emerald-900">{rupiah(sale.total)}</strong></div>
-          <details className="mt-4 border-t border-slate-100 pt-3"><summary className="cursor-pointer text-sm font-semibold text-emerald-800">Rincian pesanan</summary><ul className="mt-4 space-y-3">{sale.lines.map(line => <li key={line.id} className="flex justify-between gap-4 text-sm"><span>{line.quantity} × {line.productName}<small className="mt-1 block text-slate-500">{rupiah(line.unitPrice)} / item</small></span><strong className="shrink-0">{rupiah(line.total)}</strong></li>)}</ul><p className="mt-4 border-t border-slate-100 pt-3 text-xs leading-relaxed text-slate-500">Crew: {sale.crewName} · Diterima: {rupiah(sale.received)}{sale.method === "TUNAI" ? " · Kembalian: " + rupiah(Math.max(0, sale.received - sale.total)) : ""}</p></details>
-        </article>)}
-        {!sales.length && <div className="panel grid justify-items-center gap-3 px-5 py-12 text-center text-slate-500"><UiIcon name="receipt" size={30} /><p>Belum ada transaksi selesai pada tanggal ini.</p><Link href="/pos" className="button-secondary mt-2">Buka POS Kasir</Link></div>}
+      <p className="text-xs text-slate-500">{outlet.name} · {count} pesanan · {user.permissions.includes("monitoring-outlet") ? "Seluruh kasir di outlet ini" : "Transaksi Anda"} · Total dari seluruh halaman pada tanggal pilihan.</p>
+      <section aria-label="Daftar transaksi selesai" className="panel overflow-hidden">
+        <div className="overflow-x-auto"><table aria-label="Riwayat transaksi" className="pos-history-table w-full text-left text-sm">
+          <thead><tr>{["Pesanan / Waktu", "Kasir", "Pembayaran", "Total", "Rincian"].map(title => <th key={title} scope="col">{title}</th>)}</tr></thead>
+          <tbody>{sales.map(sale => <tr key={sale.id}>
+            <td><span className="pos-history-order-id">{sale.id}</span><span className="mt-1 block text-xs text-slate-500">{sale.createdAt.toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} WIB <span className="ml-1 text-emerald-700">· Selesai</span></span></td>
+            <td className="pos-history-cashier-cell">{sale.cashierName}</td>
+            <td>{sale.method}</td>
+            <td className="whitespace-nowrap font-bold text-emerald-900">{rupiah(sale.total)}</td>
+            <td><details className="pos-history-order-details"><summary>Rincian pesanan</summary><div className="pos-history-order-items"><ul>{sale.lines.map(line => <li key={line.id}><span>{line.quantity} × {line.productName}<small>{rupiah(line.unitPrice)} / item</small></span><strong>{rupiah(line.total)}</strong></li>)}</ul><p>Crew: {sale.crewName}<br />Diterima: {rupiah(sale.received)}{sale.method === "TUNAI" && <><br />Kembalian: {rupiah(Math.max(0, sale.received - sale.total))}</>}</p></div></details></td>
+          </tr>)}</tbody>
+        </table></div>
+        {!sales.length && <div className="grid justify-items-center gap-3 px-5 py-12 text-center text-slate-500"><UiIcon name="receipt" size={30} /><p>Belum ada transaksi selesai di {outlet.name} pada tanggal ini.</p><Link href="/pos" className="button-secondary mt-2">Buka POS Kasir</Link></div>}
       </section>
       {pages > 1 && <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500"><span>Halaman {page} dari {pages} · {count} pesanan</span><div className="flex gap-2">{page > 1 && <Link className="button-secondary" href={href(false, page - 1)}>Sebelumnya</Link>}{page < pages && <Link className="button-secondary" href={href(false, page + 1)}>Berikutnya</Link>}</div></div>}
     </>}
