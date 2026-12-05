@@ -1,4 +1,5 @@
 "use client";
+import "@/components/pos-tablet.css";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { UiIcon } from "@/components/ui-icon";
@@ -400,7 +401,7 @@ export function PosCashier({
     }
   }
   return (
-    <div className="space-y-3">
+    <div className="pos-viewport">
       {!outlets.length && (
         <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm">
           Belum ada outlet aktif sesuai jadwal Anda. Hubungi admin untuk memeriksa jadwal HR.
@@ -450,12 +451,12 @@ export function PosCashier({
           </div>
         </div>
       </section>
-      <p className="text-xs text-slate-500">
+      <p className="pos-ready-note text-xs text-slate-500">
         Siap. Outlet {outlet?.name || "belum dipilih"} · {userName}
         {outlet?.reference ? " · Outlet referensi" : ""}
       </p>
       <div className="pos-layout kane-pos-layout">
-        <section aria-label="Daftar menu" className="min-w-0 space-y-3">
+        <section aria-label="Daftar menu" className="pos-catalog-column min-w-0">
           <div className="pos-filter panel">
             <label className="pos-search">
               <UiIcon name="search" size={16} />
@@ -709,7 +710,7 @@ export function PosCashier({
                 {error}
               </p>
             )}
-            <div className="grid grid-cols-2 gap-2">
+            <div className="pos-payment-actions grid grid-cols-2 gap-2">
               <button
                 type="button"
                 disabled={!canPay}

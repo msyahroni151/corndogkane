@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { UiIcon } from "@/components/ui-icon";
 
 const preferenceKey = "corndog-kane:sidebar-collapsed";
@@ -27,8 +28,12 @@ const SidebarContext = createContext({ collapsed: false, toggle: () => {} });
 export const useSidebar = () => useContext(SidebarContext);
 
 export function SidebarShell({ children }: { children: ReactNode }) {
-  const collapsed = useSyncExternalStore(subscribe, snapshot, () => false);
+  const savedCollapsed = useSyncExternalStore(subscribe, snapshot, () => false);
+  const pos = usePathname() === "/pos";
+  const [posExpanded, setPosExpanded] = useState(false);
+  const collapsed = pos ? !posExpanded : savedCollapsed;
   function toggle() {
+    if (pos) { setPosExpanded(!posExpanded); return; }
     memoryPreference = !collapsed;
     try {
       window.localStorage.setItem(preferenceKey, memoryPreference ? "1" : "0");
@@ -42,6 +47,7 @@ export function SidebarShell({ children }: { children: ReactNode }) {
       <div
         className="workspace min-h-screen lg:grid lg:grid-cols-[252px_minmax(0,1fr)]"
         data-sidebar-collapsed={collapsed}
+        data-pos-route={pos}
       >
         {children}
       </div>

@@ -7,6 +7,8 @@ import { PosCashier } from "@/components/pos-cashier";
 import { loadPosCatalog } from "@/lib/pos-catalog";
 import { todayWib, parseCivilDate } from "@/lib/placements";
 import { canRecordOutletCrew } from "@/lib/outlet-operations";
+import Link from "next/link";
+import { hasCashierCheckIn } from "@/lib/pos-attendance";
 export default async function PosPage({
   searchParams,
 }: {
@@ -31,7 +33,7 @@ export default async function PosPage({
         status: { in: ["KERJA", "OPENINGAN"] },
         ...(!canManage ? { employeeId: user.employeeId || "NONE" } : {}),
       },
-      select: { outletId: true, employeeId: true },
+      select: { outletId: true, employeeId: true, attendance: { select: { status: true, checkInMinutes: true } } },
     }),
     canManage ? db.outlet.findMany(masterQuery) : Promise.resolve([]),
     db.employee.findMany({
@@ -47,20 +49,30 @@ export default async function PosPage({
       },
     }),
   ]);
+  if (!canManage && !assignments.some(a => a.outletId && hasCashierCheckIn(a.attendance))) {
+    return <section className="panel mx-auto max-w-xl space-y-4 p-6 sm:p-8" aria-label="Absen masuk diperlukan">
+      <span className="inline-flex rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">POS belum dapat digunakan</span>
+      <h2 className="text-xl font-bold">Absen masuk terlebih dahulu</h2>
+      <p className="text-sm leading-relaxed text-slate-500">POS tersedia setelah jam masuk tercatat pada jadwal outlet Anda hari ini. Jika belum mendapat jadwal atau absensi belum sesuai, hubungi HR.</p>
+      {hasPermission(user, "portal-karyawan") && <Link className="button-primary" href="/portal-karyawan/absensi">Buka Absen Saya</Link>}
+      {!hasPermission(user, "portal-karyawan") && <p className="text-sm font-medium">Minta HR mencatat absensi masuk pada jadwal backup Anda.</p>}
+    </section>;
+  }
+  const allowedAssignments = canManage ? assignments : assignments.filter(a => hasCashierCheckIn(a.attendance));
   const masters = canManage
     ? allMasters
     : await db.outlet.findMany({
         ...masterQuery,
         where: {
           ...masterQuery.where,
-          id: { in: assignments.map((a) => a.outletId).filter((id): id is string => !!id) },
+          id: { in: allowedAssignments.map((a) => a.outletId).filter((id): id is string => !!id) },
         },
       });
   const outlets = masters.map((o) => ({ id: o.id, name: o.name, areaName: o.area.name }));
   const crews = employees.filter(canRecordOutletCrew).map((e) => ({
     id: e.id,
     name: e.fullName + (e.employeeCode ? " · " + e.employeeCode : ""),
-    outletIds: assignments
+    outletIds: allowedAssignments
       .filter((a) => a.employeeId === e.id)
       .map((a) => a.outletId)
       .filter((id): id is string => !!id),

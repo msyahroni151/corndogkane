@@ -58,9 +58,9 @@ function Table({
   empty: string;
 }) {
   return (
-    <div className="panel overflow-hidden">
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[760px] text-left text-sm">
+    <div className="panel portal-records overflow-hidden">
+      <div className="portal-table-scroll">
+        <table className="portal-table w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs text-slate-500">
             <tr>
               {heads.map((h) => (
@@ -74,23 +74,23 @@ function Table({
             {rows.map((row, i) => (
               <tr key={i} className="border-t border-slate-100">
                 {row.map((cell, j) => (
-                  <td key={j} className="px-4 py-4 align-top">
+                  <td key={j} data-label={heads[j]} className="px-4 py-4 align-top"><div className="portal-cell">
                     {cell}
-                  </td>
+                  </div></td>
                 ))}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {!rows.length && <p className="p-8 text-center text-sm text-slate-500">{empty}</p>}
+      {!rows.length && <div className="portal-empty"><span><UiIcon name="receipt" size={24} /></span><p>{empty}</p></div>}
     </div>
   );
 }
 function Badge({ status }: { status: string }) {
   return (
     <span
-      className={`inline-block rounded-full px-3 py-1 text-xs ${status === "APPROVED" ? "bg-emerald-50 text-emerald-700" : status === "REJECTED" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-800"}`}
+      className={`portal-badge portal-badge--${status.toLowerCase()}`}
     >
       {portalStatuses[status] || status}
     </span>
@@ -102,7 +102,7 @@ function PhotoLink({ type, id, label }: { type: string; id: string; label: strin
       href={`/api/portal/photo/${type}/${encodeURIComponent(id)}`}
       target="_blank"
       rel="noreferrer"
-      className="font-semibold text-emerald-700 underline"
+      className="portal-proof-link"
     >
       {label}
     </a>
@@ -157,10 +157,19 @@ export default async function Page({
   const preview = !!employee && employee.id !== user.employeeId;
   const selectedQuery = preview ? `?employee=${encodeURIComponent(employee.id)}` : "";
   const link = (key: string) => "/portal-karyawan" + (key ? "/" + key : "") + selectedQuery;
+  const pageDetails: Record<string, [string, string]> = {
+    "": ["Ringkasan hari ini", "Jadwal, estimasi gaji, dan pengajuan Anda dalam satu tempat."],
+    gaji: ["Gaji saya", "Pantau estimasi periode berjalan dan lihat slip gaji yang sudah dibayar."],
+    kasbon: ["Kasbon saya", "Ajukan kebutuhan dana dan pantau sisa kasbon beserta pembayarannya."],
+    jadwal: ["Jadwal saya", "Lihat lokasi bertugas, jam kerja, dan hari libur pada periode pilihan."],
+    absensi: ["Absensi saya", "Catat masuk dan pulang, lalu periksa riwayat kehadiran Anda."],
+    cuti: ["Cuti & izin", "Ajukan hari tidak masuk dan pantau keputusan pengajuan Anda."],
+  };
+  const intro = pageDetails[tab] && <div className="portal-page-intro"><h2>{pageDetails[tab][0]}</h2><p>{pageDetails[tab][1]}</p></div>;
   const header = (
     <>
       <div className="panel portal-identity flex flex-wrap items-center justify-between gap-5">
-        <div>
+        <div className="portal-person"><span className="portal-avatar" aria-hidden="true">{(employee?.employeeCode || employee?.fullName || "CK").slice(0, 2)}</span><div>
           <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
             Corndog Kane - Portal Karyawan
           </p>
@@ -172,7 +181,7 @@ export default async function Page({
               ? `${employee.employeeCode || employee.id} - ${employee.department} - ${employee.position}`
               : "Akses informasi pribadi dan pengajuan melalui akun karyawan Anda."}
           </p>
-        </div>
+        </div></div>
         {employee?.active && !preview && tab !== "absensi" && (
           <Link href={link("absensi")} className="button-primary">
             Absen Sekarang
@@ -204,6 +213,9 @@ export default async function Page({
           </SearchForm>
         )}
       </div>
+      {employee?.active && !(tab === "persetujuan" && canReview) && <nav className="portal-nav" aria-label="Layanan karyawan">
+        {[...portalTabs, { key: "persetujuan", label: "Persetujuan", icon: "shield" as const }].map(item => <Link key={item.key} href={link(item.key)} aria-current={tab === item.key ? "page" : undefined}><UiIcon name={item.icon} size={17} /><span>{item.label}</span></Link>)}
+      </nav>}
       {preview && (
         <p className="rounded-xl border border-blue-100 bg-blue-50 p-4 text-sm text-blue-800">
           Pratinjau {employee!.employeeCode || employee!.fullName} · Pengajuan dan absensi dilakukan melalui akun karyawan yang bersangkutan.
@@ -277,7 +289,7 @@ export default async function Page({
           Menampilkan maksimal 50 pengajuan terlama per jenis. Pengajuan kasbon diproses oleh
           keuangan{" "}
           {hasPermission(user, "kasbon") ? (
-            <Link href="/kasbon" className="font-semibold text-emerald-700 underline">
+            <Link href="/kasbon" className="portal-proof-link">
               melalui menu Kasbon
             </Link>
           ) : (
@@ -503,7 +515,7 @@ export default async function Page({
       action=""
       prefetch={false}
       scroll={false}
-      className="panel flex flex-wrap items-end gap-3 p-4"
+      className="panel portal-filter flex flex-wrap items-end gap-3 p-4"
     >
       {preview && <input type="hidden" name="employee" value={employee.id} />}
       <label className="field">
@@ -590,6 +602,7 @@ export default async function Page({
   return (
     <div className="employee-portal space-y-5">
       {header}
+      {intro}
       {tab === "" && (
         <>
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -719,7 +732,7 @@ export default async function Page({
           </div>
           {!preview && (
             <section className="panel portal-activity space-y-4 p-5">
-              <h2 className="font-bold">Pengajuan Kasbon</h2>
+              <div className="portal-form-heading"><span><UiIcon name="wallet" /></span><div><h2 className="font-bold">Pengajuan Kasbon</h2><p>Isi nominal dan keperluan dana Anda.</p></div></div>
               <PortalLoanForm requestKey={randomUUID()} />
             </section>
           )}
@@ -855,7 +868,7 @@ export default async function Page({
         <>
           {!preview && (
             <section className="panel portal-activity space-y-4 p-5">
-              <h2 className="font-bold">Ajukan Cuti / Izin / Libur</h2>
+              <div className="portal-form-heading"><span><UiIcon name="calendar" /></span><div><h2 className="font-bold">Ajukan Cuti / Izin / Libur</h2><p>Tentukan tanggal dan alasan pengajuan.</p></div></div>
               <PortalLeaveForm requestKey={randomUUID()} today={today} />
             </section>
           )}

@@ -4,6 +4,7 @@ import { SaleError, type SaleInput } from "@/lib/sale-input";
 import { refreshDailySales, salesAmounts } from "@/lib/daily-sales";
 import { canRecordOutletCrew } from "@/lib/outlet-operations";
 import { parseCivilDate, todayWib } from "@/lib/placements";
+import { hasCashierCheckIn } from "@/lib/pos-attendance";
 export async function postSale(
   db: PrismaClient,
   actor: { id: string; name: string; canManage: boolean },
@@ -70,6 +71,10 @@ export async function postSale(
         });
         if (user?.employeeId !== crew.id || !schedule)
           throw new SaleError("POS hanya dapat digunakan pada outlet sesuai jadwal kerja Anda.");
+        await tx.$executeRaw`SELECT id FROM schedules WHERE id=${schedule.id} FOR SHARE`;
+        const current = await tx.schedule.findUnique({ where: { id: schedule.id }, include: { attendance: true } });
+        if (!current || current.employeeId !== user?.employeeId || current.date.toISOString().slice(0, 10) !== input.date || current.outletId !== outlet.id || !["KERJA", "OPENINGAN"].includes(current.status) || !hasCashierCheckIn(current.attendance))
+          throw new SaleError("Absen masuk terlebih dahulu pada jadwal outlet hari ini sebelum menggunakan POS.");
       }
       const products = await tx.inventoryItem.findMany({
         where: { id: { in: input.items.map((i) => i.productId) }, kind: "PRODUCT", active: true },

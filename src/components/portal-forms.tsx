@@ -27,7 +27,7 @@ function PortalForm({
     }
   }, [state, router]);
   return (
-    <form action={submit} onReset={(e) => e.preventDefault()} className="space-y-4">
+    <form action={submit} onReset={(e) => e.preventDefault()} className={`portal-form space-y-4 ${button === "Batalkan" ? "portal-form--cancel" : ""}`}>
       <input type="hidden" name="requestKey" value={key} />
       <fieldset key={key} disabled={pending} className="space-y-4">
         {children}
@@ -42,7 +42,7 @@ function PortalForm({
           {state.success}
         </p>
       )}
-      <button className="button-primary" disabled={pending}>
+      <button className={button === "Batalkan" ? "button-secondary portal-cancel-button" : "button-primary portal-submit"} disabled={pending}>
         {pending ? "Menyimpan..." : button}
       </button>
     </form>
@@ -61,13 +61,14 @@ export function PortalLoanForm({ requestKey }: { requestKey: string }) {
           step="1"
           required
           inputMode="numeric"
+          placeholder="Contoh: 100000"
         />
       </label>
       <label className="field">
         Keperluan / alasan
-        <textarea name="reason" minLength={5} maxLength={2000} required rows={3} />
+        <textarea name="reason" minLength={5} maxLength={2000} required rows={3} placeholder="Tuliskan alasan pengajuan Anda..." />
       </label>
-      <p className="text-xs text-slate-500">
+      <p className="portal-form-note text-xs text-slate-500">
         Pengajuan belum menambah saldo kasbon sampai disetujui admin. Pencairan dikonfirmasi melalui
         admin keuangan.
       </p>
@@ -98,9 +99,9 @@ export function PortalLeaveForm({ requestKey, today }: { requestKey: string; tod
       </div>
       <label className="field">
         Alasan
-        <textarea name="reason" minLength={5} maxLength={2000} required rows={3} />
+        <textarea name="reason" minLength={5} maxLength={2000} required rows={3} placeholder="Tuliskan alasan pengajuan Anda..." />
       </label>
-      <p className="text-xs text-slate-500">
+      <p className="portal-form-note text-xs text-slate-500">
         Menunggu persetujuan admin. Kuota cuti dan kebijakan potongan mengikuti keputusan
         perusahaan; saldo cuti belum dihitung otomatis.
       </p>

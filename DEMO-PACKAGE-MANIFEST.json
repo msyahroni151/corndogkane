@@ -516,7 +516,7 @@
     },
     {
       "path": "src/app/(workspace)/portal-karyawan/[[...section]]/page.tsx",
-      "sha256": "1bcbdc42d90619949409f83829e3dc28f6e4fabe8f1ad80eeb5cf95414cd7c93"
+      "sha256": "560072215a9bbec953b951baf0fcefd6e1e9c02196dde6f761e3abe5d3968648"
     },
     {
       "path": "src/app/(workspace)/pos/draft/page.tsx",
@@ -524,7 +524,7 @@
     },
     {
       "path": "src/app/(workspace)/pos/page.tsx",
-      "sha256": "7868007dfcb8bb66f53c09589056d4408df55f490b745ca12a97ff336d59f38f"
+      "sha256": "98c56eec6f91ff3f0f3d29ed65b16ec620ea1aedb9ed5a6f28d1e09e4ae035c8"
     },
     {
       "path": "src/app/(workspace)/produksi-gudang/page.tsx",
@@ -1100,11 +1100,11 @@
     },
     {
       "path": "src/components/portal-forms.tsx",
-      "sha256": "7ceadbaa0567b2401640fc5b72b6e0eb8a2c138dc3d9ddde0b25295c65928f74"
+      "sha256": "c1bbad489e3ef36d404f9774342beb2936a7fc4d3f041e60dce340c9b0307374"
     },
     {
       "path": "src/components/pos-cashier.tsx",
-      "sha256": "7fc30275757256e48ac350968a7618374b1b052bf59bed712e5e4541516a29a7"
+      "sha256": "db300c6a4a0e7d5068b3dec3909381a0370d64148b5b417640bad9974ad28a9a"
     },
     {
       "path": "src/components/pos-open-transactions.tsx",
@@ -1212,7 +1212,7 @@
     },
     {
       "path": "src/components/sidebar-shell.tsx",
-      "sha256": "baa99c74dd84463bc21018325914c66004abc44d11a662c854e2121e57e5f2d7"
+      "sha256": "8c6af4d6af5e0a4209d08b616f8b06bfb65aea9bf2f295118de9cccaca774851"
     },
     {
       "path": "src/components/sidebar.css",
@@ -1560,7 +1560,7 @@
     },
     {
       "path": "src/lib/sale-service.ts",
-      "sha256": "53464b4a8de8e32cff09b6f4bebacf4c0a526a17c69ffabda56564f723df2998"
+      "sha256": "b5454b49d01e4a4f85b85b26959043c8549ac75d4a93bdb5234a1da3cb3c36d1"
     },
     {
       "path": "src/lib/schedule-outlet.ts",
@@ -1872,11 +1872,19 @@
     },
     {
       "path": "src/components/employee-portal.css",
-      "sha256": "8c747160b4c17284793d9e296fbc4f33f1d773672af3a5c94bb6be7d36b05ede"
+      "sha256": "3f8c95a6e343185de7a3b7f79c5f0ce4784439dbb20e80c91079ec7c7821bbf2"
     },
     {
       "path": "scripts/verify-portal-pay-estimate.ts",
       "sha256": "e22c7fb67c3be7341a828b7c24c1fe1e5cfae64bbd43b2b8a3565fb1658c9acc"
+    },
+    {
+      "path": "src/components/pos-tablet.css",
+      "sha256": "81036b519833173cf761df83671d2c06950c989122f16fe3a8fed45631a462f3"
+    },
+    {
+      "path": "src/lib/pos-attendance.ts",
+      "sha256": "43fd670f269e393fa94433f608773946f17539f22af28a4e6f85b1e20ae89dd1"
     }
   ]
 }
