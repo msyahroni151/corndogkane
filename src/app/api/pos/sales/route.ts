@@ -32,6 +32,7 @@ export async function POST(request: Request) {
       parseSaleInput(body),
     );
     for (const path of [
+      "/pos/riwayat",
       "/menu-utama/dashboard",
       "/admin-malam/monitoring-outlet",
       "/control-stok",

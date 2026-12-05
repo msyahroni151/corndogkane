@@ -285,7 +285,7 @@ export function PosCashier({
       setSavedId(id);
       setError("");
       notifySuccess(
-        "Draft pesanan tersimpan pada browser ini. Buka Draft Pesanan untuk melanjutkan.",
+        "Draft pesanan tersimpan pada browser ini. Buka Riwayat Pesanan, tab Draft, untuk melanjutkan.",
       );
     } catch {
       setError("Draft belum tersimpan. Penyimpanan browser tidak tersedia.");
@@ -735,14 +735,6 @@ export function PosCashier({
                 Simpan Tanpa Print
               </button>
             </div>
-            {canUseDrafts && (
-              <a
-                href="/pos/draft"
-                className="mt-3 block text-center text-xs font-medium text-emerald-700"
-              >
-                Lihat Draft Pesanan
-              </a>
-            )}
             {canUseDrafts && (
               <button
                 type="button"

@@ -97,7 +97,7 @@ export function Navigation({ permissions }: { permissions: string[] }) {
                     name={item.name}
                     icon={item.icon}
                     active={active === item.activeHref}
-                    badge={item.href === "/pos" ? "Baru" : undefined}
+                    badge={item.href === "/pos" ? "Live" : undefined}
                     onNavigate={() => setExpanded(false)}
                   />
                 ))}

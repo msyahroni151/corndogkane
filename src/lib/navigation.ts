@@ -6,6 +6,7 @@ export const nightOperationsMenu: MenuItem[] = [
 ];
 export const salesMenu: MenuItem[] = [
   { href: "/pos", name: "POS Kasir", icon: "cart" },
+  { href: "/pos/riwayat", name: "Riwayat Pesanan", icon: "receipt" },
   { href: "/retur-pembeli", name: "Retur Pembeli", icon: "return" },
   { href: "/template-struk", name: "Template Struk", icon: "receipt" },
   { href: "/setting-menu", name: "Setting Menu", icon: "tag" },
@@ -66,7 +67,7 @@ export function activeMainMenu(pathname: string) {
   const nightMenu = nightOperationsMenu.find((item) => matchesMenu(pathname, item.href));
   if (nightMenu) return nightMenu.href;
   if (salesMenu.some((item) => matchesMenu(pathname, item.href)))
-    return salesMenu.find((item) => matchesMenu(pathname, item.href))?.href;
+    return salesMenu.filter((item) => matchesMenu(pathname, item.href)).sort((a, b) => b.href.length - a.href.length)[0]?.href;
   if (matchesMenu(pathname, "/penempatan")) return "/karyawan";
   if (peopleMenu.some((item) => matchesMenu(pathname, item.href))) return "/karyawan";
   if (payrollMenu.some((item) => matchesMenu(pathname, item.href))) return "/payroll";

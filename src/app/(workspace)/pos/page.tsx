@@ -1,5 +1,6 @@
 import { canManageOutletSales } from "@/lib/sale-authority";
 import { loadReceiptTemplates } from "@/lib/receipt-template-data";
+import { hasAction } from "@/lib/permission-actions";
 import { hasPermission } from "@/lib/permissions";
 import { requireAccess } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
@@ -78,7 +79,7 @@ export default async function PosPage({
       .filter((id): id is string => !!id),
   }));
   const draftId =
-    hasPermission(user, "open-transaction") &&
+    hasAction(user, "pos", "create") &&
     typeof query.draft === "string" &&
     /^DRAFT-[A-Z0-9-]{1,80}$/.test(query.draft)
       ? query.draft
@@ -95,7 +96,7 @@ export default async function PosPage({
         userName={user.name}
         outlets={outlets}
         draftId={draftId}
-        canUseDrafts={hasPermission(user, "open-transaction")}
+        canUseDrafts={hasAction(user, "pos", "create")}
       />
     </>
   );

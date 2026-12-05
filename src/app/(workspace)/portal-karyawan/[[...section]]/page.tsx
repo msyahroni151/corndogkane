@@ -2,6 +2,7 @@ import "@/components/employee-portal.css";
 import { PortalEstimateCard, PortalPayOverview } from "@/components/portal-pay-overview";
 import { loadPortalPayEstimate } from "@/lib/portal-pay-estimate";
 import { usesPhotoAttendance } from "@/lib/photo-attendance";
+import { AttendanceGps } from "@/components/attendance-gps";
 import { PortalPhotoAttendance } from "@/components/portal-photo-attendance";
 import { isWorkingSchedule } from "@/lib/schedules";
 import SearchForm from "next/form";
@@ -154,6 +155,7 @@ export default async function Page({
         })
       : Promise.resolve(null),
   ]);
+  const month = /^20\d{2}-(0[1-9]|1[0-2])$/.test(query.month || "") ? query.month! : today.slice(0, 7);
   const preview = !!employee && employee.id !== user.employeeId;
   const selectedQuery = preview ? `?employee=${encodeURIComponent(employee.id)}` : "";
   const link = (key: string) => "/portal-karyawan" + (key ? "/" + key : "") + selectedQuery;
@@ -165,7 +167,7 @@ export default async function Page({
     absensi: ["Absensi saya", "Catat masuk dan pulang, lalu periksa riwayat kehadiran Anda."],
     cuti: ["Cuti & izin", "Ajukan hari tidak masuk dan pantau keputusan pengajuan Anda."],
   };
-  const intro = pageDetails[tab] && <div className="portal-page-intro"><h2>{pageDetails[tab][0]}</h2><p>{pageDetails[tab][1]}</p></div>;
+  const intro = pageDetails[tab] && <div className="portal-page-intro"><h2>{pageDetails[tab][0]}</h2>{tab !== "jadwal" && <p>{pageDetails[tab][1]}</p>}</div>;
   const header = (
     <>
       <div className="panel portal-identity flex flex-wrap items-center justify-between gap-5">
@@ -187,6 +189,11 @@ export default async function Page({
             Absen Sekarang
           </Link>
         )}
+        {tab === "jadwal" && employee?.active && <SearchForm action="" prefetch={false} scroll={false} className="portal-identity-period flex flex-wrap items-end gap-2">
+          {preview && <input type="hidden" name="employee" value={employee.id} />}
+          <label className="field"><span className="text-xs">Periode jadwal / absensi</span><input type="month" name="month" defaultValue={month} required /></label>
+          <button className="button-primary">Terapkan</button>
+        </SearchForm>}
         {canPreview && (
           <SearchForm
             action=""
@@ -367,10 +374,11 @@ export default async function Page({
         </section>
         <section className="space-y-3">
           <h2 className="text-lg font-bold">Absensi Foto Tercatat Otomatis</h2>
-          <Table heads={["Karyawan", "Lokasi kerja", "Waktu WIB", "Jenis", "Bukti"]} empty="Belum ada absensi foto."
+          <Table heads={["Karyawan", "Lokasi kerja", "Waktu WIB", "Jenis", "Bukti", "Koordinat GPS"]} empty="Belum ada absensi foto."
             rows={photoCaptures.map(c => [c.employee.fullName, c.schedule.outletName || c.schedule.location || "Gudang",
               c.capturedAt.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }), c.kind === "IN" ? "Masuk" : "Pulang",
-              <PhotoLink key={c.id} type="cart" id={c.id} label="Lihat foto & GPS" />])} />
+              <PhotoLink key={c.id} type="cart" id={c.id} label="Lihat foto & GPS" />,
+              <AttendanceGps key={c.id + "gps"} latitude={c.latitude} longitude={c.longitude} accuracy={c.locationAccuracy} />])} />
           <p className="text-xs text-slate-500">50 bukti terbaru. Jam langsung masuk ke rekap absensi; koreksi dilakukan HR melalui menu Absensi.</p>
         </section>
         <section className="space-y-3">
@@ -422,10 +430,7 @@ export default async function Page({
         </section>
       </div>
     );
-  const month = /^20\d{2}-(0[1-9]|1[0-2])$/.test(query.month || "")
-      ? query.month!
-      : today.slice(0, 7),
-    start = new Date(month + "-01T00:00:00Z"),
+  const start = new Date(month + "-01T00:00:00Z"),
     end = new Date(start);
   end.setUTCMonth(end.getUTCMonth() + 1);
   const [payrolls, money, schedules, leaves, face, captures, nearby] = await Promise.all([
@@ -476,6 +481,9 @@ export default async function Page({
         kind: true,
         capturedAt: true,
         method: true,
+        latitude: true,
+        longitude: true,
+        locationAccuracy: true,
         status: true,
         decisionNotes: true,
       },
@@ -593,10 +601,10 @@ export default async function Page({
         rows={leaves.map(l => [leaveKinds[l.kind], displayDate(l.startDate) + " – " + displayDate(l.endDate), l.reason, <Badge key={l.id} status={l.status} />, l.decisionNotes || "-"])} />
       <h2 className="font-bold">Status bukti absensi</h2>
       {monthFilter}
-      <Table heads={["Waktu WIB", "Jenis", "Status", "Bukti", "Catatan petugas"]} empty="Belum ada bukti absensi pada periode ini."
+      <Table heads={["Waktu WIB", "Jenis", "Status", "Bukti", "Koordinat GPS", "Catatan petugas"]} empty="Belum ada bukti absensi pada periode ini."
         rows={captures.map(c => [c.capturedAt.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }), c.kind === "IN" ? "Masuk" : "Pulang",
           c.method === "PHOTO" && c.status === "APPROVED" ? "Tercatat otomatis" : <Badge key={c.id} status={c.status} />,
-          <PhotoLink key={c.id} type="cart" id={c.id} label="Lihat bukti" />, c.decisionNotes || "-"])} />
+          <PhotoLink key={c.id} type="cart" id={c.id} label="Lihat bukti" />, <AttendanceGps key={c.id + "gps"} latitude={c.latitude} longitude={c.longitude} accuracy={c.locationAccuracy} />, c.decisionNotes || "-"])} />
     </div>;
   }
   return (
@@ -785,7 +793,6 @@ export default async function Page({
       )}
       {tab === "jadwal" && (
         <>
-          {monthFilter}
           <div className="grid gap-4 sm:grid-cols-3">
             <Stat
               label="Jadwal kerja"
@@ -849,7 +856,7 @@ export default async function Page({
           />
           <h2 className="text-lg font-bold">Bukti Absensi Kamera</h2>
           <Table
-            heads={["Waktu Server (WIB)", "Jenis", "Status", "Bukti", "Catatan Admin"]}
+            heads={["Waktu Server (WIB)", "Jenis", "Status", "Bukti", "Koordinat GPS", "Catatan Admin"]}
             empty="Belum ada bukti absensi kamera pada periode ini."
             rows={captures.map((c) => [
               c.capturedAt.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }),
@@ -859,6 +866,7 @@ export default async function Page({
                 {c.method !== "PHOTO" && <PhotoLink type="selfie" id={c.id} label="Wajah" />}
                 <PhotoLink type="cart" id={c.id} label={c.method === "PHOTO" ? "Foto & GPS" : "Area kerja"} />
               </div>,
+              <AttendanceGps key="gps" latitude={c.latitude} longitude={c.longitude} accuracy={c.locationAccuracy} />,
               c.decisionNotes || "-",
             ])}
           />

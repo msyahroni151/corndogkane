@@ -516,15 +516,15 @@
     },
     {
       "path": "src/app/(workspace)/portal-karyawan/[[...section]]/page.tsx",
-      "sha256": "560072215a9bbec953b951baf0fcefd6e1e9c02196dde6f761e3abe5d3968648"
+      "sha256": "cd61c2aab32cea3d74c8a89805d6d61c2d5aba285d92494a3ea572fa155a44f7"
     },
     {
       "path": "src/app/(workspace)/pos/draft/page.tsx",
-      "sha256": "0da0cb3047976578e41648bf1e2a69b0b03ca800559c1ef97072a186451315ee"
+      "sha256": "7103b7b9904919f116980bc2a41e767ef1a95646b09e4e460ed873781608e064"
     },
     {
       "path": "src/app/(workspace)/pos/page.tsx",
-      "sha256": "98c56eec6f91ff3f0f3d29ed65b16ec620ea1aedb9ed5a6f28d1e09e4ae035c8"
+      "sha256": "4c78cc43c67c7be8157e337d25bfd0d94978158ed0b2390b763b28d65a197618"
     },
     {
       "path": "src/app/(workspace)/produksi-gudang/page.tsx",
@@ -600,7 +600,7 @@
     },
     {
       "path": "src/app/api/pos/sales/route.ts",
-      "sha256": "5344564dde9878da27ebcc749c7d935f3073caa12876ac16bcd62c7899c59fc1"
+      "sha256": "40119dd18f92236056d7f92811da99f384e09f8841da7320a8da40cb5d658960"
     },
     {
       "path": "src/app/api/schedules/share-warehouse/route.ts",
@@ -960,7 +960,7 @@
     },
     {
       "path": "src/components/navigation.tsx",
-      "sha256": "f8e0f5480416e755a30e8e6042b70fa2f63c79fa4010f14ea88fb13a4e5e5def"
+      "sha256": "7fb06cdcf4f65ceedf09e9962594c012f5455e94cd949f0f4d030af25112794a"
     },
     {
       "path": "src/components/notification-toasts.tsx",
@@ -1104,11 +1104,11 @@
     },
     {
       "path": "src/components/pos-cashier.tsx",
-      "sha256": "8e22e57c4420f6e2970743a9b93cd8f4aa9941842e649be8513ddf043e14e887"
+      "sha256": "5032dcccd701022b69d0038141ddabfb471df0f0da51699a2bba3d05af9c886e"
     },
     {
       "path": "src/components/pos-open-transactions.tsx",
-      "sha256": "1caccf48ae6f7452883448fa34901b54356be04047fc108470528747446f2bf8"
+      "sha256": "6d30bb5b18a060728a2ef6e584623265d95325f5e7fc13c925d37d28b7c966ce"
     },
     {
       "path": "src/components/pos-preview-banner.tsx",
@@ -1244,7 +1244,7 @@
     },
     {
       "path": "src/components/workspace-heading.tsx",
-      "sha256": "9896668987fd0f9c7292147099e1e333e845052937cfc955b8104517e132498e"
+      "sha256": "2cbe3339f9c366181e98f11d66de5cb713d4a9d0a12c34789d3751bff016e54f"
     },
     {
       "path": "src/lib/asset-code.ts",
@@ -1388,7 +1388,7 @@
     },
     {
       "path": "src/lib/navigation.ts",
-      "sha256": "7b196b4ea9b464176e8b049b0d2ad2f9a1c1139bedc50fc20b80b0466b6009f6"
+      "sha256": "d4df892e8ea75c7b456c815a00eb20f88e39326e5a6f42bd3a9ee6156abfcdec"
     },
     {
       "path": "src/lib/operational-expenses.ts",
@@ -1872,7 +1872,7 @@
     },
     {
       "path": "src/components/employee-portal.css",
-      "sha256": "03903abd44cd98c73550b98736354dd6ec3633f479bb4aa14ccf8551b2fdcfac"
+      "sha256": "b85b544aacbda18c7d6691beeff43cb1153a9c105e7e391bea3ea8309f92adc1"
     },
     {
       "path": "scripts/verify-portal-pay-estimate.ts",
@@ -1885,6 +1885,30 @@
     {
       "path": "src/lib/pos-attendance.ts",
       "sha256": "43fd670f269e393fa94433f608773946f17539f22af28a4e6f85b1e20ae89dd1"
+    },
+    {
+      "path": "src/app/(workspace)/pos/riwayat/page.tsx",
+      "sha256": "94fe1033514963d3f2c6f4bee73cf04f8d7327cbb92a56d4612acf9ca02f3ce8"
+    },
+    {
+      "path": "src/components/pos-history.css",
+      "sha256": "c30d1eea32da002c49152c182f2ac949c11d136970c7c02e77c1abe33953a3ca"
+    },
+    {
+      "path": "src/components/pos-history-date.tsx",
+      "sha256": "8f4a64d9c4a91ffbdc2c0dd7200cdbcdbca2553c32430d3e4e70547f98b02045"
+    },
+    {
+      "path": "src/components/pos-history-header.tsx",
+      "sha256": "b2c96d2f06ad0691f0d169c032aafc62e1d62154e0ae88c167f8acb4cf5ca100"
+    },
+    {
+      "path": "src/components/pos-history-summary.tsx",
+      "sha256": "4deda2f299e05a3d6ce7bcffa0bb1fc28974b5a82b1d30b623204b880292b101"
+    },
+    {
+      "path": "src/components/attendance-gps.tsx",
+      "sha256": "bc31374aac43adb5c5f9644ac41df27e70990e70fbefb171ca770b687d0e22fe"
     }
   ]
 }

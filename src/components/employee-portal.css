@@ -104,3 +104,9 @@
 
 /* Tablet and desktop use the workspace sidebar; retain quick navigation on phones. */
 @media(min-width:768px) { .employee-portal .portal-nav { display:none; } }
+
+@media(max-width:900px) { .employee-portal .portal-table td[data-label="Koordinat GPS"] { grid-column:1 / -1; } }
+
+.portal-identity-period { min-width:0; }
+.portal-identity-period .field { width:190px; }
+@media(max-width:639px) { .portal-identity-period { flex-basis:100%; padding-top:16px; border-top:1px solid #e0eae3; } .portal-identity-period .field { width:auto; flex:1; } }
