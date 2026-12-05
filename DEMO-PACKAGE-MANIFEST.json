@@ -1496,7 +1496,7 @@
     },
     {
       "path": "src/lib/pos-catalog.ts",
-      "sha256": "651eac718213424ed2eacf05789c96198da7db13cdf649de327ab494ec13ab27"
+      "sha256": "4775fdc0c508608e761ff7abefa597e8ae7ab18462aa9fcefba28f4d4aa616b0"
     },
     {
       "path": "src/lib/pos-preview.ts",

@@ -23,5 +23,9 @@ export async function loadPosCatalog(db: PrismaClient): Promise<PosProduct[]> {
     ) as PosProduct["prices"],
     unit: "pcs",
     icon: i.emoji || "♨",
-  }));
+  })).sort((a, b) =>
+    a.category.localeCompare(b.category, "id-ID") ||
+    Number(/\boriginal\b/i.test(b.name)) - Number(/\boriginal\b/i.test(a.name)) ||
+    a.name.localeCompare(b.name, "id-ID"),
+  );
 }
