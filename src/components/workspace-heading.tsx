@@ -38,6 +38,7 @@ const headings: Record<string, { title: string; description: string; icon: IconN
     icon: "coins",
   },
   "/pos/riwayat": { title: "Riwayat Pesanan", description: "Transaksi dan draft pesanan berdasarkan tanggal.", icon: "receipt" },
+  "/pos/pengeluaran": { title: "Riwayat Pengeluaran", description: "Pengeluaran outlet berdasarkan tanggal pilihan.", icon: "wallet" },
   "/pos/draft": {
     title: "Draft Pesanan POS",
     description: "Pesanan sementara yang tersimpan di browser ini.",

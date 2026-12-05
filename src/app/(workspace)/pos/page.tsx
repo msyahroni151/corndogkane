@@ -9,7 +9,7 @@ import { loadPosCatalog } from "@/lib/pos-catalog";
 import { todayWib, parseCivilDate } from "@/lib/placements";
 import { canRecordOutletCrew } from "@/lib/outlet-operations";
 import Link from "next/link";
-import { hasCashierCheckIn } from "@/lib/pos-attendance";
+import { hasCashierCheckIn, cashierCaptureSelect } from "@/lib/pos-attendance";
 import { cookies } from "next/headers";
 import { posOutletCookie } from "@/lib/pos-outlet-preference";
 export default async function PosPage({
@@ -36,7 +36,7 @@ export default async function PosPage({
         status: { in: ["KERJA", "OPENINGAN"] },
         ...(!canManage ? { employeeId: user.employeeId || "NONE" } : {}),
       },
-      select: { outletId: true, employeeId: true, attendance: { select: { status: true, checkInMinutes: true } } },
+      select: { outletId: true, employeeId: true, updatedAt: true, portalCaptures: cashierCaptureSelect, attendance: { select: { status: true, checkInMinutes: true } } },
     }),
     canManage ? db.outlet.findMany(masterQuery) : Promise.resolve([]),
     db.employee.findMany({
@@ -52,7 +52,7 @@ export default async function PosPage({
       },
     }),
   ]);
-  if (!canManage && !assignments.some(a => a.outletId && hasCashierCheckIn(a.attendance))) {
+  if (!canManage && !assignments.some(a => a.outletId && hasCashierCheckIn(a.attendance, a.portalCaptures, a.updatedAt))) {
     return <section className="panel mx-auto max-w-xl space-y-4 p-6 sm:p-8" aria-label="Absen masuk diperlukan">
       <span className="inline-flex rounded-full bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">POS belum dapat digunakan</span>
       <h2 className="text-xl font-bold">Absen masuk terlebih dahulu</h2>
@@ -61,7 +61,7 @@ export default async function PosPage({
       {!hasPermission(user, "portal-karyawan") && <p className="text-sm font-medium">Minta HR mencatat absensi masuk pada jadwal backup Anda.</p>}
     </section>;
   }
-  const allowedAssignments = canManage ? assignments : assignments.filter(a => hasCashierCheckIn(a.attendance));
+  const allowedAssignments = canManage ? assignments : assignments.filter(a => hasCashierCheckIn(a.attendance, a.portalCaptures, a.updatedAt));
   const masters = canManage
     ? allMasters
     : await db.outlet.findMany({

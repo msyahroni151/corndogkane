@@ -18,6 +18,8 @@ import { FormDialog } from "@/components/form-dialog";
 import { ScheduleForm } from "@/components/schedule-form";
 import { AttendanceEditOptions, AttendanceForm } from "@/components/attendance-form";
 import { AttendanceExport } from "@/components/attendance-export";
+import { AttendanceProofDetail } from "@/components/attendance-proof-detail";
+import { hasAction } from "@/lib/permission-actions";
 import "@/components/attendance-table.css";
 import { UiIcon, type IconName } from "@/components/ui-icon";
 import type { Prisma } from "@/generated/prisma/client";
@@ -31,7 +33,7 @@ type Filters = {
   tersimpan?: string;
 };
 export default async function AttendancePage({ searchParams }: { searchParams: Promise<Filters> }) {
-  await requireAccess("absensi");
+  const user = await requireAccess("absensi");
   const query = await searchParams,
     db = getPrisma();
   const today = todayWib();
@@ -132,7 +134,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
     valid
       ? db.schedule.findMany({
           where,
-          include: { attendance: true, placement: { select: { areaId: true } } },
+          include: { attendance: true, placement: { select: { areaId: true } }, portalCaptures: { select: { id: true, kind: true, method: true, status: true, capturedAt: true, latitude: true, longitude: true, locationAccuracy: true, submissionNotes: true, decisionNotes: true, reviewedAt: true }, orderBy: { capturedAt: "asc" } } },
           orderBy: [{ date: "asc" }, { areaName: "asc" }, { employeeName: "asc" }],
           take: 500,
         })
@@ -459,6 +461,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                                   Validasi: {validation}
                                 </span>
                               )}
+                              {row.portalCaptures.some(c => c.status === "PENDING") && <span className="rounded-full bg-amber-50 px-2 py-1 text-[10px] text-amber-800">Menunggu HR</span>}
                             </div>
                           ) : i === 5 ? (
                             <>
@@ -475,6 +478,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                         </td>
                       ))}
                       <td className="attendance-actions py-4">
+                        <div className="flex items-center gap-2">
                         {canEditScheduleFromAttendance(row.status) &&
                         (!a || isWorkingSchedule(row.status)) ? (
                           <FormDialog
@@ -551,6 +555,8 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                         ) : (
                           "—"
                         )}
+                        <AttendanceProofDetail name={row.employeeName} date={displayDate(row.date)} proofs={row.portalCaptures} canReview={hasAction(user, "portal-review", "approve")} />
+                        </div>
                       </td>
                     </tr>
                   ),

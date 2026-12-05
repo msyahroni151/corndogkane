@@ -58,3 +58,9 @@
 .pos-history-order-items li { display:flex; flex-wrap:wrap; justify-content:space-between; gap:5px 10px; padding:7px 0; border-bottom:1px solid #e9efeb; }
 .pos-history-order-items small { display:block; color:#8a978e; margin-top:3px; }
 .pos-history-order-items p { margin-top:10px; color:#75897d; line-height:1.7; }
+.pos-expenses-table { min-width:680px; }
+.pos-expenses-table th:first-child { width:15%; }
+.pos-expenses-table th:nth-child(2) { width:21%; }
+.pos-expenses-table th:nth-child(3) { width:33%; }
+.pos-expenses-table th:nth-child(4) { width:18%; }
+.pos-expenses-table th:last-child { width:13%; }

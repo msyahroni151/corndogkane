@@ -1,10 +1,11 @@
-import { canReviseAutomaticSettlement } from "@/lib/settlements";
 import { refreshDailySales, salesAmounts } from "@/lib/daily-sales";
+import { canReviseAutomaticSettlement } from "@/lib/settlements";
 import { Prisma } from "@/generated/prisma/client";
 import { outletBonus, outletBonusRate } from "@/lib/outlet-bonus";
 import { syncOutletBonus } from "@/lib/outlet-bonus-ledger";
 import { getPrisma } from "@/lib/db";
 import { parseCivilDate } from "@/lib/placements";
+import { hasOutletWorkSchedule } from "@/lib/outlet-schedule-data";
 import {
   operationalCash,
   operationalProducts,
@@ -32,6 +33,7 @@ export async function saveOutletOperation(
     historicalCrewIds?: ReadonlySet<string>;
     historicalOutletIds?: ReadonlySet<string>;
     initialBonusId?: string;
+    requireWorkSchedule?: boolean;
     reviseManualCsv?: boolean;
   } = {},
 ) {
@@ -84,7 +86,7 @@ export async function saveOutletOperation(
     });
     if (closure?.closed)
       throw new InputError(
-        "Outlet tercatat TUTUP pada tanggal ini. Ubah status menjadi Buka di Monitoring Outlet terlebih dahulu.",
+        "Tanggal ini sudah tercatat tutup dalam riwayat operasional outlet.",
         409,
       );
     const existing = await tx.outletOperation.findUnique({
@@ -99,6 +101,10 @@ export async function saveOutletOperation(
         "Rekap sudah berubah. Tutup lalu buka kembali agar data terbaru terbaca.",
         409,
       );
+    if (existing && Object.hasOwn(body, "expenseAmount")) {
+      const posted = await tx.posExpense.aggregate({ where: { operationId: existing.id }, _sum: { amount: true } });
+      if ((expenseAmount || 0) < (posted._sum.amount || 0)) throw new InputError("Total pengeluaran tidak boleh lebih kecil dari pengeluaran POS yang sudah memiliki bukti.", 409);
+    }
     await tx.$executeRaw`SELECT id FROM outlets WHERE id=${outletId} FOR SHARE`;
     if (reviseManualCsv)
       await tx.$executeRaw`SELECT a.id FROM areas a JOIN outlets o ON o."areaId"=a.id WHERE o.id=${outletId} FOR SHARE OF a`;
@@ -114,6 +120,12 @@ export async function saveOutletOperation(
         !verifiedHistoricalOutlet)
     )
       throw new InputError("Outlet tidak aktif atau tidak ditemukan.");
+    if (
+      options.requireWorkSchedule &&
+      !existing &&
+      !(await hasOutletWorkSchedule(tx, outletId, date))
+    )
+      throw new InputError("Belum ada jadwal kerja untuk outlet pada tanggal yang dipilih.", 409);
     const crew = await tx.employee.findUnique({ where: { id: crewId } });
     if (!crew || (!crew.active && !allowInactiveCrew && crew.id !== existing?.crewId))
       throw new InputError("Pilih crew aktif yang terdaftar.");

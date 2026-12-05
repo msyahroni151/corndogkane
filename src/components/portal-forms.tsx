@@ -135,8 +135,8 @@ export function PortalReview({
           <option value="" disabled>
             Pilih keputusan...
           </option>
-          <option value="APPROVED">Setujui</option>
-          <option value="REJECTED">Tolak</option>
+          <option value="APPROVED">Disetujui</option>
+          <option value="REJECTED">Tidak disetujui</option>
         </select>
       </label>
       <label className="field">

@@ -2,7 +2,7 @@
 import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-export function PosHistoryDate({ date, draft, live }: { date: string; draft: boolean; live: boolean }) {
+export function PosHistoryDate({ date, draft, live, kind = "orders" }: { date: string; draft: boolean; live: boolean; kind?: "orders" | "expenses" }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   useEffect(() => {
@@ -15,11 +15,12 @@ export function PosHistoryDate({ date, draft, live }: { date: string; draft: boo
     window.addEventListener("focus", refreshDay);
     return () => { clearInterval(timer); window.removeEventListener("focus", refreshDay); };
   }, [date, live, router]);
-  return <label className="field"><span>Tanggal pesanan · WIB</span><input aria-label="Tanggal pesanan" type="date" value={date} disabled={pending} required onChange={e => {
+  const label = kind === "expenses" ? "Tanggal pengeluaran" : "Tanggal pesanan";
+  return <label className="field"><span>{label} · WIB</span><input aria-label={label} type="date" value={date} disabled={pending} required onChange={e => {
     const value = e.target.value;
     if (!value) return;
     const query = new URLSearchParams({ date: value });
     if (draft) query.set("status", "draft");
-    startTransition(() => router.push("/pos/riwayat?" + query, { scroll: false }));
-  }} /><span className="text-xs font-normal text-slate-500" role="status">{pending ? "Memuat pesanan…" : live ? "Otomatis mengikuti hari ini" : "Riwayat pada tanggal pilihan"}</span></label>;
+    startTransition(() => router.push((kind === "expenses" ? "/pos/pengeluaran?" : "/pos/riwayat?") + query, { scroll: false }));
+  }} /><span className="text-xs font-normal text-slate-500" role="status">{pending ? kind === "expenses" ? "Memuat pengeluaran…" : "Memuat pesanan…" : live ? "Otomatis mengikuti hari ini" : "Riwayat pada tanggal pilihan"}</span></label>;
 }

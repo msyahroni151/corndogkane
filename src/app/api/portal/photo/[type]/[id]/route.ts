@@ -8,7 +8,7 @@ export async function GET(
   const user = await currentUser();
   if (!user) return new Response(null, { status: 401 });
   const { type, id } = await params;
-  const reviewer = user.permissions.includes("portal-review");
+  const reviewer = user.permissions.includes("portal-review") || (type !== "face" && user.permissions.includes("absensi"));
   if (
     !/^[A-Za-z0-9_-]{1,100}$/.test(id) ||
     !["face", "selfie", "cart"].includes(type) ||

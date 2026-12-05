@@ -7,6 +7,7 @@ export const nightOperationsMenu: MenuItem[] = [
 export const salesMenu: MenuItem[] = [
   { href: "/pos", name: "POS Kasir", icon: "cart" },
   { href: "/pos/riwayat", name: "Riwayat Pesanan", icon: "receipt" },
+  { href: "/pos/pengeluaran", name: "Riwayat Pengeluaran", icon: "wallet" },
   { href: "/retur-pembeli", name: "Retur Pembeli", icon: "return" },
   { href: "/template-struk", name: "Template Struk", icon: "receipt" },
   { href: "/setting-menu", name: "Setting Menu", icon: "tag" },

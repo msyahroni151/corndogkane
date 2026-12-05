@@ -258,6 +258,11 @@ export default async function Page({
           kind: true,
           capturedAt: true,
           distance: true,
+          method: true,
+          latitude: true,
+          longitude: true,
+          locationAccuracy: true,
+          submissionNotes: true,
           employee: { select: { fullName: true } },
           schedule: { select: { date: true, outletName: true, location: true } },
         },
@@ -266,7 +271,7 @@ export default async function Page({
       }),
       db.portalCapture.findMany({
         where: { method: "PHOTO" },
-        select: { id: true, kind: true, capturedAt: true, latitude: true, longitude: true, locationAccuracy: true,
+        select: { id: true, kind: true, status: true, capturedAt: true, latitude: true, longitude: true, locationAccuracy: true,
           employee: { select: { fullName: true } }, schedule: { select: { outletName: true, location: true } } },
         orderBy: { capturedAt: "desc" }, take: 50,
       }),
@@ -355,7 +360,7 @@ export default async function Page({
                   WIB
                 </p>
                 <div className="grid grid-cols-2 gap-3">
-                  {["selfie", "cart"].map((type) => (
+                  {(c.method === "PHOTO" ? ["cart"] : ["selfie", "cart"]).map((type) => (
                     <div key={type}>
                       <Image
                         unoptimized
@@ -369,19 +374,22 @@ export default async function Page({
                     </div>
                   ))}
                 </div>
+                {c.submissionNotes && <p className="whitespace-pre-wrap break-words text-sm">Catatan crew: {c.submissionNotes}</p>}
+                <AttendanceGps latitude={c.latitude} longitude={c.longitude} accuracy={c.locationAccuracy} />
                 <PortalReview type="ATTENDANCE" id={c.id} />
               </article>
             ))}
           </div>
         </section>
         <section className="space-y-3">
-          <h2 className="text-lg font-bold">Absensi Foto Tercatat Otomatis</h2>
-          <Table heads={["Karyawan", "Lokasi kerja", "Waktu WIB", "Jenis", "Bukti", "Koordinat GPS"]} empty="Belum ada absensi foto."
+          <h2 className="text-lg font-bold">Riwayat Bukti Absensi Foto</h2>
+          <Table heads={["Karyawan", "Lokasi kerja", "Waktu WIB", "Jenis", "Status", "Bukti", "Koordinat GPS"]} empty="Belum ada absensi foto."
             rows={photoCaptures.map(c => [c.employee.fullName, c.schedule.outletName || c.schedule.location || "Gudang",
               c.capturedAt.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }), c.kind === "IN" ? "Masuk" : "Pulang",
+              c.status === "APPROVED" ? "Disetujui" : c.status === "REJECTED" ? "Tidak disetujui" : "Menunggu persetujuan",
               <PhotoLink key={c.id} type="cart" id={c.id} label="Lihat foto & GPS" />,
               <AttendanceGps key={c.id + "gps"} latitude={c.latitude} longitude={c.longitude} accuracy={c.locationAccuracy} />])} />
-          <p className="text-xs text-slate-500">50 bukti terbaru. Jam langsung masuk ke rekap absensi; koreksi dilakukan HR melalui menu Absensi.</p>
+          <p className="text-xs text-slate-500">50 bukti terbaru. Keputusan HR dapat diperiksa melalui Detail pada menu Absensi.</p>
         </section>
         <section className="space-y-3">
           <h2 className="text-lg font-bold">Pengajuan Cuti & Izin</h2>
@@ -537,7 +545,7 @@ export default async function Page({
         attendance: true,
         portalCaptures: {
           where: { status: { in: ["PENDING", "APPROVED"] } },
-          select: { kind: true },
+          select: { kind: true, method: true, status: true, scheduleVersion: true },
         },
       },
       orderBy: { date: "asc" },
@@ -580,8 +588,8 @@ export default async function Page({
       try {
         portalWindow(s, "OUT");
         canOut =
-          s.attendance?.checkInMinutes != null &&
-          s.attendance.checkOutMinutes === null &&
+          ((s.attendance?.checkInMinutes != null && s.attendance.checkOutMinutes === null) ||
+            (!s.attendance && s.portalCaptures.some(c => c.kind === "IN" && c.method === "PHOTO" && c.status === "PENDING" && c.scheduleVersion === s.updatedAt.toISOString()))) &&
           !s.portalCaptures.some((c) => c.kind === "OUT");
       } catch {}
       return {

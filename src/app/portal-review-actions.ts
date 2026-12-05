@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAccess } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
 import { portalMinutes } from "@/lib/employee-portal";
+import { refreshScheduleViews } from "@/lib/schedule-revalidation";
 import type { FormState } from "@/lib/form-state";
 export async function reviewPortalRequest(_: FormState, f: FormData): Promise<FormState> {
   await requireAccess("portal-review", "approve");
@@ -106,8 +107,8 @@ export async function reviewPortalRequest(_: FormState, f: FormData): Promise<Fo
         } else {
           const capture = await tx.portalCapture.findUniqueOrThrow({ where: { id } });
           if (capture.status !== "PENDING") throw Error("Absensi sudah diproses.");
+          await tx.$executeRaw`SELECT id FROM schedules WHERE id=${capture.scheduleId} FOR UPDATE`;
           if (decision === "APPROVED") {
-            await tx.$executeRaw`SELECT id FROM schedules WHERE id=${capture.scheduleId} FOR UPDATE`;
             const s = await tx.schedule.findUniqueOrThrow({
               where: { id: capture.scheduleId },
               include: { attendance: true },
@@ -135,15 +136,21 @@ export async function reviewPortalRequest(_: FormState, f: FormData): Promise<Fo
             const time = portalMinutes(capture.capturedAt, s.date);
             if (capture.kind === "IN") {
               if (s.attendance) throw Error("Absensi masuk sudah tercatat.");
-              await tx.attendance.create({
+              const approvedAttendance = await tx.attendance.create({
                 data: {
                   scheduleId: s.id,
                   status: "HADIR",
                   checkInMinutes: time.minutes,
                   checkInNextDay: time.next,
                   updatedById: user.id,
-                  notes: "Portal karyawan: bukti wajah dan lokasi kerja diperiksa admin.",
+                  notes: "Portal karyawan: foto dan lokasi kerja disetujui HR; bukti " + capture.id,
                 },
+              });
+              // A checkout may have been submitted while check-in was awaiting HR.
+              // Only advance that snapshot for this exact approval, never for manual edits.
+              if (capture.method === "PHOTO") await tx.portalCapture.updateMany({
+                where: { scheduleId: s.id, employeeId: capture.employeeId, kind: "OUT", method: "PHOTO", status: "PENDING", attendanceVersion: "", scheduleVersion: capture.scheduleVersion, capturedAt: { gt: capture.capturedAt } },
+                data: { attendanceVersion: approvedAttendance.updatedAt.toISOString() },
               });
             } else {
               if (
@@ -167,6 +174,10 @@ export async function reviewPortalRequest(_: FormState, f: FormData): Promise<Fo
               });
             }
           }
+          if (decision === "REJECTED" && capture.kind === "IN" && capture.method === "PHOTO") await tx.portalCapture.updateMany({
+            where: { scheduleId: capture.scheduleId, employeeId: capture.employeeId, kind: "OUT", method: "PHOTO", status: "PENDING", attendanceVersion: "", scheduleVersion: capture.scheduleVersion },
+            data: { ...data, decisionNotes: "Bukti masuk tidak disetujui: " + notes },
+          });
           await tx.portalCapture.update({ where: { id }, data });
         }
       },
@@ -175,6 +186,7 @@ export async function reviewPortalRequest(_: FormState, f: FormData): Promise<Fo
     revalidatePath("/portal-karyawan", "layout");
     revalidatePath("/absensi");
     revalidatePath("/jadwal");
+    refreshScheduleViews();
     return { success: "Keputusan tersimpan." };
   } catch (e) {
     return { error: e instanceof Error ? e.message : "Keputusan belum tersimpan." };

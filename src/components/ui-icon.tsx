@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 export type IconName =
+  | "camera"
   | "scan-face"
   | "eye"
   | "eye-off"
@@ -33,6 +34,7 @@ export type IconName =
   | "box"
   | "tag";
 const paths: Record<IconName, string> = {
+  camera: "M4 7h4l2-3h4l2 3h4v13H4z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0z",
   "scan-face":
     "M8 3H5a2 2 0 0 0-2 2v3 M16 3h3a2 2 0 0 1 2 2v3 M21 16v3a2 2 0 0 1-2 2h-3 M8 21H5a2 2 0 0 1-2-2v-3 M8 10h.01 M16 10h.01 M12 10v3 M8 16a5 5 0 0 0 8 0",
   eye: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12 M15 12a3 3 0 1 1-6 0 3 3 0 0 1 6 0",

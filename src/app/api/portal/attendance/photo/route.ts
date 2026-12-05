@@ -19,6 +19,8 @@ export async function POST(req: Request) {
     const body = JSON.parse(await boundedJsonText(req, 350000));
     if (!body || !["IN", "OUT"].includes(body.kind) || typeof body.scheduleId !== "string" || typeof body.requestKey !== "string" || !/^[a-f0-9-]{36}$/i.test(body.requestKey)) throw new PortalInputError("Pilih jadwal dan jenis absensi yang valid.");
     const gps = attendanceLocation(body.location), db = getPrisma();
+    if (body.notes != null && (typeof body.notes !== "string" || body.notes.trim().length > 1000)) throw new PortalInputError("Catatan maksimal 1000 karakter.");
+    const submissionNotes = typeof body.notes === "string" ? body.notes.trim() || null : null;
     const result = await db.$transaction(async tx => {
       const account = await tx.user.findUnique({ where: { id: user.id }, select: { employeeId: true } });
       if (!account?.employeeId) throw new PortalInputError("Akun belum terhubung ke karyawan.");
@@ -38,19 +40,18 @@ export async function POST(req: Request) {
       if (await tx.payroll.findFirst({ where: { employeeId: employee.id, status: "PAID", startDate: { lte: s.date }, endDate: { gte: s.date } } })) throw new PortalInputError("Periode absensi sudah ditutup payroll.");
       if (await tx.portalCapture.findFirst({ where: { scheduleId: s.id, kind: body.kind, status: { in: ["PENDING", "APPROVED"] } } })) throw new PortalInputError("Absensi ini sudah tercatat atau masih menunggu pemeriksaan bukti sebelumnya.");
       if (body.kind === "IN" && s.attendance) throw new PortalInputError("Jam masuk sudah tercatat. Hubungi HR jika perlu koreksi.");
-      if (body.kind === "OUT" && (!s.attendance || s.attendance.checkInMinutes === null || s.attendance.checkOutMinutes !== null)) throw new PortalInputError("Catat masuk terlebih dahulu dan pastikan belum absen pulang.");
+      const pendingIn = body.kind === "OUT" ? await tx.portalCapture.findFirst({ where: { scheduleId: s.id, employeeId: employee.id, kind: "IN", method: "PHOTO", status: "PENDING", scheduleVersion: s.updatedAt.toISOString() }, orderBy: { capturedAt: "desc" } }) : null;
+      if (body.kind === "OUT" && ((!s.attendance && !pendingIn) || (s.attendance && (s.attendance.checkInMinutes === null || s.attendance.checkOutMinutes !== null)))) throw new PortalInputError("Catat masuk terlebih dahulu dan pastikan belum absen pulang.");
       const time = portalMinutes(capturedAt, s.date);
-      if (body.kind === "OUT" && time.minutes + (time.next ? 1440 : 0) <= s.attendance!.checkInMinutes! + (s.attendance!.checkInNextDay ? 1440 : 0)) throw new PortalInputError("Jam pulang harus setelah jam masuk.");
+      const inTime = s.attendance?.checkInMinutes != null ? { minutes: s.attendance.checkInMinutes, next: s.attendance.checkInNextDay } : pendingIn ? portalMinutes(pendingIn.capturedAt, s.date) : null;
+      if (body.kind === "OUT" && inTime && time.minutes + (time.next ? 1440 : 0) <= inTime.minutes + (inTime.next ? 1440 : 0)) throw new PortalInputError("Jam pulang harus setelah jam masuk.");
       const photo = await stampAttendancePhoto(body.photo, capturedAt, employee.employeeCode || employee.fullName, s.outletName || s.location || "Gudang", body.kind, gps);
       const capture = await tx.portalCapture.create({ data: {
         challengeId: "photo_" + body.requestKey, employeeId: employee.id, scheduleId: s.id, kind: body.kind,
         scheduleVersion: s.updatedAt.toISOString(), attendanceVersion: s.attendance?.updatedAt.toISOString() || "",
-        cartPhoto: photo, capturedAt, method: "PHOTO", ...gps, status: "APPROVED",
-        decisionNotes: "Tercatat otomatis melalui foto absensi; tanpa verifikasi wajah.",
+        cartPhoto: photo, capturedAt, method: "PHOTO", ...gps, status: "PENDING", submissionNotes,
       } });
-      if (body.kind === "IN") await tx.attendance.create({ data: { scheduleId: s.id, status: "HADIR", checkInMinutes: time.minutes, checkInNextDay: time.next, updatedById: user.id, notes: "Absensi foto · waktu server WIB · bukti " + capture.id } });
-      else await tx.attendance.update({ where: { scheduleId: s.id }, data: { checkOutMinutes: time.minutes, checkOutNextDay: time.next, updatedById: user.id } });
-      return { success: `Absen ${body.kind === "IN" ? "masuk" : "pulang"} berhasil. Jam otomatis tercatat di rekap absensi.`, captureId: capture.id };
+      return { success: `Absen ${body.kind === "IN" ? "masuk" : "pulang"} berhasil dikirim. Menunggu persetujuan HR.`, captureId: capture.id };
     }, { timeout: 20000 });
     refreshScheduleViews();
     return NextResponse.json(result);

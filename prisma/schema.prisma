@@ -54,6 +54,7 @@ model Employee {
 }
 
 model User {
+  posExpenses PosExpense[]
   manualSettlementPayments ManualSettlementPayment[]
   mfaCredential MfaCredential?
   mfaChallenges MfaChallenge[]
@@ -421,6 +422,7 @@ model AccessRole {
 }
 
 model OutletOperation {
+  posExpenses PosExpense[]
   sales SaleTransaction[]
   salesDecisions SalesDecision[]
   hasManual Boolean @default(true)
@@ -466,6 +468,25 @@ model OutletOperation {
   @@unique([outletId, date])
   @@index([date])
   @@map("outlet_operations")
+}
+
+model PosExpense {
+  previousNotes String? @db.VarChar(1000)
+  id String @id @default(cuid())
+  postingKey String @unique @db.VarChar(36)
+  requestHash String @db.VarChar(64)
+  operationId String
+  operation OutletOperation @relation(fields: [operationId], references: [id], onDelete: Restrict)
+  description String @db.VarChar(500)
+  amount Int
+  photo Bytes
+  creatorName String @db.VarChar(150)
+  createdById String
+  createdBy User @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt DateTime @default(now())
+  @@index([operationId, createdAt])
+  @@index([createdById])
+  @@map("pos_expenses")
 }
 
 model SettlementReview {
@@ -876,6 +897,7 @@ model PortalCapture {
   latitude Float?
   longitude Float?
   locationAccuracy Float?
+  submissionNotes String? @db.VarChar(1000)
   capturedAt DateTime
   status String @default("PENDING")
   reviewedById String?
