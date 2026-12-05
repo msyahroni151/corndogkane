@@ -3,6 +3,7 @@ import { APP_TIME_ZONE } from "@/lib/local-date";
 import { getPrisma } from "@/lib/db";
 import { SidebarShell, SidebarToggle } from "@/components/sidebar-shell";
 import "@/components/sidebar.css";
+import "@/components/pos-tablet.css";
 import { DemoNotice } from "@/components/demo-notice";
 import { BrandLogo } from "@/components/brand-logo";
 import { requireUser } from "@/lib/auth";

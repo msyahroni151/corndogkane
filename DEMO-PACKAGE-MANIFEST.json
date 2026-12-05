@@ -480,7 +480,7 @@
     },
     {
       "path": "src/app/(workspace)/layout.tsx",
-      "sha256": "f3c68a2fbd7eac4f51e7136ab10343ce9bf2fa0f357578005908ec074a1fd914"
+      "sha256": "4d2a87d96f63552d073264390a097836ec5874de5c202e4fb1827f3627a2d15e"
     },
     {
       "path": "src/app/(workspace)/master-area/page.tsx",
@@ -1104,7 +1104,7 @@
     },
     {
       "path": "src/components/pos-cashier.tsx",
-      "sha256": "db300c6a4a0e7d5068b3dec3909381a0370d64148b5b417640bad9974ad28a9a"
+      "sha256": "8e22e57c4420f6e2970743a9b93cd8f4aa9941842e649be8513ddf043e14e887"
     },
     {
       "path": "src/components/pos-open-transactions.tsx",
@@ -1216,7 +1216,7 @@
     },
     {
       "path": "src/components/sidebar.css",
-      "sha256": "644e33b857ab393cc6ef7a6b3bc0f867c0af064e6f5650d658c15a49c30ff9fe"
+      "sha256": "e6f2f2f958593d9e2343e3a52ff00d307cd2979f515d91a272b81dff41dde002"
     },
     {
       "path": "src/components/sortable-table.tsx",
@@ -1880,7 +1880,7 @@
     },
     {
       "path": "src/components/pos-tablet.css",
-      "sha256": "81036b519833173cf761df83671d2c06950c989122f16fe3a8fed45631a462f3"
+      "sha256": "389d8329f1b8810a00cf194df74b3c5cbeb21b7fc09024986a93fa3f3879c018"
     },
     {
       "path": "src/lib/pos-attendance.ts",

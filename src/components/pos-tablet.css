@@ -1,8 +1,10 @@
 .pos-viewport, .pos-catalog-column { display:flex; flex-direction:column; gap:12px; min-width:0; }
 @media screen and (min-width:768px) {
-  .workspace[data-pos-route="true"] { display:grid; grid-template-columns:220px minmax(0,1fr); height:100dvh; min-height:0; overflow:hidden; }
-  .workspace[data-pos-route="true"][data-sidebar-collapsed="true"] { grid-template-columns:76px minmax(0,1fr); }
-  .workspace[data-pos-route="true"] > aside { display:flex; flex-direction:column; height:100dvh; min-height:0; overflow:hidden; padding:16px 12px; border-right:1px solid #dce7df; }
+  html:has(.workspace[data-pos-route="true"]), body:has(.workspace[data-pos-route="true"]) { overflow:hidden; overscroll-behavior:none; }
+
+  .workspace[data-pos-route="true"] { display:grid; --sidebar-width:220px; grid-template-columns:var(--sidebar-width) minmax(0,1fr); height:calc(100dvh / var(--workspace-scale, 1)); min-height:0; overflow:hidden; }
+  .workspace[data-pos-route="true"][data-sidebar-collapsed="true"] { --sidebar-width:76px; grid-template-columns:var(--sidebar-width) minmax(0,1fr); }
+  .workspace[data-pos-route="true"] > aside { display:flex; flex-direction:column; height:calc(100dvh / var(--workspace-scale, 1)); min-height:0; overflow:hidden; padding:16px 12px; border-right:1px solid #dce7df; }
   .workspace[data-pos-route="true"] .sidebar-menu-scroll { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
   .workspace[data-pos-route="true"] .sidebar-brand { margin-bottom:16px; }
   .workspace[data-pos-route="true"] #workspace-navigation { display:block; }

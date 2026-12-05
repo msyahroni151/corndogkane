@@ -43,8 +43,9 @@
   transform: rotate(45deg);
 }
 @media (min-width: 768px) {
-  .workspace { display:grid; grid-template-columns:220px minmax(0,1fr); }
-  .workspace > aside { position:sticky; top:0; display:flex; flex-direction:column; height:100dvh; overflow:hidden; border-bottom:0; border-right:1px solid #e5ece8; }
+  .workspace { --sidebar-width:220px; display:grid; grid-template-columns:var(--sidebar-width) minmax(0,1fr); }
+  .workspace > div { grid-column:2; }
+  .workspace > aside { position:fixed; inset:0 auto auto 0; z-index:40; width:var(--sidebar-width); display:flex; flex-direction:column; height:calc(100dvh / var(--workspace-scale, 1)); overflow:hidden; border-bottom:0; border-right:1px solid #e5ece8; }
   .workspace .sidebar-menu-scroll { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
   .workspace #workspace-navigation { display:block; }
   .workspace nav > button[aria-controls="workspace-navigation"] { display:none; }
@@ -53,7 +54,7 @@
     display: inline-flex;
   }
   .workspace[data-sidebar-collapsed="true"] {
-    grid-template-columns: 84px minmax(0, 1fr);
+    --sidebar-width:84px; grid-template-columns:var(--sidebar-width) minmax(0, 1fr);
   }
   .workspace[data-sidebar-collapsed="true"] > aside {
     padding-inline: 12px;
@@ -84,7 +85,7 @@
 }
 
 @media (min-width:1024px) {
-  .workspace { grid-template-columns:252px minmax(0,1fr); }
+  .workspace { --sidebar-width:252px; grid-template-columns:var(--sidebar-width) minmax(0,1fr); }
 }
 @media (min-width:768px) and (max-width:1023px) {
   .workspace > aside { padding:22px 14px; }
@@ -93,4 +94,9 @@
   .workspace .sidebar-footer { display:none; }
   .workspace > div > .sticky header { padding:14px 18px; }
   .workspace > div > main { padding:20px; }
+}
+
+/* Apply an app scale on touch tablets without changing browser zoom preferences. */
+@media screen and (min-width:768px) and (max-width:1366px) and (pointer:coarse) {
+  .workspace { --workspace-scale:.8; zoom:var(--workspace-scale); min-height:calc(100dvh / var(--workspace-scale)); }
 }

@@ -1,5 +1,4 @@
 "use client";
-import "@/components/pos-tablet.css";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { UiIcon } from "@/components/ui-icon";
