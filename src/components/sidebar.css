@@ -98,5 +98,8 @@
 
 /* Apply an app scale on touch tablets without changing browser zoom preferences. */
 @media screen and (min-width:768px) and (max-width:1366px) and (pointer:coarse) {
-  .workspace { --workspace-scale:.8; zoom:var(--workspace-scale); min-height:calc(100dvh / var(--workspace-scale)); }
+  .workspace[data-tablet-layout="true"] { --workspace-scale:.8; zoom:var(--workspace-scale); min-height:calc(100dvh / var(--workspace-scale)); }
 }
+
+.workspace .sidebar-menu-scroll { scrollbar-width:none; -ms-overflow-style:none; }
+.workspace .sidebar-menu-scroll::-webkit-scrollbar { display:none; width:0; height:0; }

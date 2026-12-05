@@ -1212,11 +1212,11 @@
     },
     {
       "path": "src/components/sidebar-shell.tsx",
-      "sha256": "8c6af4d6af5e0a4209d08b616f8b06bfb65aea9bf2f295118de9cccaca774851"
+      "sha256": "eae7875fbed96eb14bf2f820fe1c8efeb68950690ba4c34eeab4a10d44f8fcce"
     },
     {
       "path": "src/components/sidebar.css",
-      "sha256": "e6f2f2f958593d9e2343e3a52ff00d307cd2979f515d91a272b81dff41dde002"
+      "sha256": "53d9f8950c513d3f612289b7ae40d31ff998e2ea476139ea3918054aa4dda9a0"
     },
     {
       "path": "src/components/sortable-table.tsx",
@@ -1880,7 +1880,7 @@
     },
     {
       "path": "src/components/pos-tablet.css",
-      "sha256": "389d8329f1b8810a00cf194df74b3c5cbeb21b7fc09024986a93fa3f3879c018"
+      "sha256": "4dc01218ed68e9c7f702272a4f95849f8e733e96c6f56841af870112db05607c"
     },
     {
       "path": "src/lib/pos-attendance.ts",
