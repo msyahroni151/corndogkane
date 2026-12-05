@@ -23,6 +23,8 @@ import {
 import { APP_TIME_ZONE } from "@/lib/local-date";
 import { rupiah } from "@/lib/money";
 import { selectPosOutlet } from "@/app/(workspace)/pos/actions";
+import { PosMenuOptions } from "@/components/pos-menu-options";
+import { customizedPrice, customizationKey, customizationLabels, parseCustomization, type PosCustomization } from "@/lib/pos-customization";
 export type PosOutlet = { id: string; name: string; areaName: string; reference?: boolean };
 type Receipt = {
   dateISO: string;
@@ -37,7 +39,7 @@ type Receipt = {
   received: number;
   total: number;
   print: boolean;
-  items: { name: string; quantity: number; price: number }[];
+  items: { name: string; quantity: number; price: number; addons?: { name: string }[] }[];
 };
 function clockLabel(date: Date) {
   return new Intl.DateTimeFormat("id-ID", {
@@ -173,6 +175,7 @@ export function PosCashier({
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<string>("Semua");
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [menuOptions, setMenuOptions] = useState<{ productId: string; quantity: number; customization?: PosCustomization; editKey?: string } | null>(null);
   const [quantities, setQuantities] = useState<Record<string, string>>({});
   const [method, setMethod] = useState<PaymentMethod>("TUNAI");
   const [outletId, setOutletId] = useState(initialOutletId || outlets[0]?.id || "");
@@ -243,25 +246,32 @@ export function PosCashier({
     (method !== "TUNAI" || validCash);
   function add(productId: string) {
     const quantity = Number(quantities[productId] || "1");
-    const existing = cart.find((item) => item.productId === productId)?.quantity || 0;
+    const existing = cart.filter(item => item.productId === productId).reduce((n, item) => n + item.quantity, 0);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity + existing > 100) {
       setError("Jumlah harus 1–100 per menu, termasuk yang ada di keranjang.");
       return;
     }
     setError("");
-    setCart((previous) =>
-      existing
-        ? previous.map((item) =>
-            item.productId === productId ? { ...item, quantity: item.quantity + quantity } : item,
-          )
-        : [...previous, { productId, quantity }],
-    );
+    setMenuOptions({ productId, quantity });
   }
-  function change(productId: string, delta: number) {
+  function confirmOptions(quantity: number, raw: PosCustomization): string | undefined {
+    if (!menuOptions) return "Buka kembali pilihan menu.";
+    const customization = parseCustomization(raw), item = { productId: menuOptions.productId, quantity, customization }, key = customizationKey(item);
+    const remaining = cart.filter(row => customizationKey(row) !== menuOptions.editKey);
+    const existingTotal = remaining.filter(row => row.productId === item.productId).reduce((n, row) => n + row.quantity, 0);
+    if (existingTotal + quantity > 100) return "Maksimal 100 pcs per menu, termasuk semua pilihan di keranjang.";
+    const existing = remaining.find(row => customizationKey(row) === key);
+    if (!existing && remaining.length >= 50) return "Maksimal 50 pilihan menu di satu transaksi.";
+    setCart(existing ? remaining.map(row => customizationKey(row) === key ? { ...row, quantity: row.quantity + quantity } : row) : menuOptions.editKey ? cart.map(row => customizationKey(row) === menuOptions.editKey ? item : row) : [...remaining, item]);
+    setError("");
+  }
+  function change(key: string, delta: number) {
+    const current = cart.find(item => customizationKey(item) === key);
+    if (delta > 0 && current && cart.filter(item => item.productId === current.productId).reduce((n, item) => n + item.quantity, 0) >= 100) return;
     setCart((previous) =>
       previous
         .map((item) =>
-          item.productId === productId
+          customizationKey(item) === key
             ? { ...item, quantity: Math.min(100, item.quantity + delta) }
             : item,
         )
@@ -599,17 +609,20 @@ export function PosCashier({
                 </div>
                 {cart.map((item) => {
                   const product = catalog.find((product) => product.id === item.productId)!;
-                  const price = productPrice(product, method);
+                  const price = customizedPrice({ name: product.name, price: productPrice(product, method) }, item.customization, catalog.map(p => ({ name: p.name, price: productPrice(p, method) })));
+                  const key = customizationKey(item);
                   return (
-                    <div className="pos-cart-row" key={item.productId}>
+                    <div className="pos-cart-row" key={key}>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-semibold">{product.name}</p>
                         <p className="mt-1 text-xs text-slate-500">{rupiah(price)} / pcs</p>
+                        {item.customization && <div className="pos-cart-options">{customizationLabels(item.customization).map(label => <p key={label}>{label}</p>)}</div>}
+                        <button type="button" className="mt-1 text-[11px] font-semibold text-emerald-700" aria-label={`Ubah pilihan ${product.name}`} onClick={() => setMenuOptions({ ...item, editKey: key })}>Ubah pilihan</button>
                         <div className="pos-stepper">
                           <button
                             type="button"
                             aria-label={`Kurangi ${product.name}`}
-                            onClick={() => change(item.productId, -1)}
+                            onClick={() => change(key, -1)}
                           >
                             −
                           </button>
@@ -619,8 +632,8 @@ export function PosCashier({
                           <button
                             type="button"
                             aria-label={`Tambah ${product.name}`}
-                            disabled={item.quantity === 100}
-                            onClick={() => change(item.productId, 1)}
+                            disabled={cart.filter(row => row.productId === item.productId).reduce((n, row) => n + row.quantity, 0) >= 100}
+                            onClick={() => change(key, 1)}
                           >
                             +
                           </button>
@@ -634,7 +647,7 @@ export function PosCashier({
                           className="mt-3 text-xs text-slate-400 hover:text-red-600"
                           onClick={() =>
                             setCart((previous) =>
-                              previous.filter((row) => row.productId !== item.productId),
+                              previous.filter((row) => customizationKey(row) !== key),
                             )
                           }
                         >
@@ -790,11 +803,12 @@ export function PosCashier({
               {cart.map((item) => {
                 const product = catalog.find((product) => product.id === item.productId)!;
                 return (
-                  <div key={item.productId} className="flex justify-between gap-3">
+                  <div key={customizationKey(item)} className="flex justify-between gap-3">
                     <span>
                       {item.quantity} × {product.name}
+                      {item.customization && <small className="pos-cart-options block">{customizationLabels(item.customization).join(" · ")}</small>}
                     </span>
-                    <span>{rupiah(productPrice(product, method) * item.quantity)}</span>
+                    <span className="shrink-0">{rupiah(customizedPrice({ name: product.name, price: productPrice(product, method) }, item.customization, catalog.map(p => ({ name: p.name, price: productPrice(p, method) }))) * item.quantity)}</span>
                   </div>
                 );
               })}
@@ -846,6 +860,7 @@ export function PosCashier({
           printKey={receipt.id}
         />
       )}
+      {menuOptions && <PosMenuOptions product={catalog.find(product => product.id === menuOptions.productId)!} catalog={catalog} method={method} quantity={menuOptions.quantity} initialOptions={menuOptions.customization} onConfirm={confirmOptions} onClose={() => setMenuOptions(null)} />}
     </div>
   );
 }

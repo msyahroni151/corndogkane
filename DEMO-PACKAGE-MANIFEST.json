@@ -276,7 +276,7 @@
     },
     {
       "path": "prisma/schema.prisma",
-      "sha256": "3711e4b184ca62ff928affa85a044d85a249de59cb2dfa836a5584956b6a3c78"
+      "sha256": "a927b86fe7671f0ec7e8c5ed3d814b532944556f5f0830c9fb033127552f0bbb"
     },
     {
       "path": "public/corndog-kane-logo.png",
@@ -600,7 +600,7 @@
     },
     {
       "path": "src/app/api/pos/sales/route.ts",
-      "sha256": "40119dd18f92236056d7f92811da99f384e09f8841da7320a8da40cb5d658960"
+      "sha256": "2eab24106e1cee576abd0164e715852583644d2b61cb2e45dfc8e7f1f93e8b88"
     },
     {
       "path": "src/app/api/schedules/share-warehouse/route.ts",
@@ -1104,11 +1104,11 @@
     },
     {
       "path": "src/components/pos-cashier.tsx",
-      "sha256": "9039e1f0b2eeeb0acda39c5b3d40b5ff75852198c40f264e837e5614f4d415a2"
+      "sha256": "fc7b9e895f84cd1444a2762ff3e71055c896e6f44157d35b77e7d6eb64f2f0bd"
     },
     {
       "path": "src/components/pos-open-transactions.tsx",
-      "sha256": "6d30bb5b18a060728a2ef6e584623265d95325f5e7fc13c925d37d28b7c966ce"
+      "sha256": "0ba51bd99bd822dfe8f38e15ff27fa3167879d3d7519663adcc78117c346d96d"
     },
     {
       "path": "src/components/pos-preview-banner.tsx",
@@ -1500,7 +1500,7 @@
     },
     {
       "path": "src/lib/pos-preview.ts",
-      "sha256": "9594c3a4d986e19b7c62ac1c9708fa7717095597e56a70fb22e39f360f5ea813"
+      "sha256": "3591f1e17d61300660bf7fdca83cae2a046b4da33772587b89c89dbadcb57cf2"
     },
     {
       "path": "src/lib/position-badge.ts",
@@ -1556,11 +1556,11 @@
     },
     {
       "path": "src/lib/sale-input.ts",
-      "sha256": "c467e4dbd62a92ed542e036b2d1d852e9fb1c9ce9d6141a5b870184d7c22ef28"
+      "sha256": "cdedcfc8e778193e581083dce828882fafd35f50c58421f75c3ace009cdaf160"
     },
     {
       "path": "src/lib/sale-service.ts",
-      "sha256": "b5454b49d01e4a4f85b85b26959043c8549ac75d4a93bdb5234a1da3cb3c36d1"
+      "sha256": "480640c4c51ddd54e61881d91872cfce35b766adeb0ac4059ebaa0d49c7ab6fa"
     },
     {
       "path": "src/lib/schedule-outlet.ts",
@@ -1888,7 +1888,7 @@
     },
     {
       "path": "src/app/(workspace)/pos/riwayat/page.tsx",
-      "sha256": "01da34ad79733dbb7e3b9a6de0a35e1257196ee98905edc5128aa7b84e6da458"
+      "sha256": "8514c44e26211c39d31eee4e784c70fe1064be1687956b072539592a565d93e7"
     },
     {
       "path": "src/components/pos-history.css",
@@ -1917,6 +1917,26 @@
     {
       "path": "src/lib/pos-outlet-preference.ts",
       "sha256": "55f56810c74c850b5893509ac4aab704b6619841232aa18c7b6d380bccfa8148"
+    },
+    {
+      "path": "prisma/migrations/20261206090000_pos_menu_customization/migration.sql",
+      "sha256": "f8fbd4a1d37a5affccb1cc896e64bd6c833dd441f0570eeb9e320fb33065c56e"
+    },
+    {
+      "path": "src/lib/pos-customization.ts",
+      "sha256": "649218741c3f03bce007cb64a4ce8b2305ad8682590e9301f80d271e6f2e6fd1"
+    },
+    {
+      "path": "src/components/pos-menu-options.tsx",
+      "sha256": "1b65e71c9c10d6dfdcbeee4e88d3def75f107b1ab83ddfe175d6e23cb3a04568"
+    },
+    {
+      "path": "src/components/pos-menu-options.css",
+      "sha256": "975b429876bbbf186de322def1b6017df4ddf2b35fd129fbe529edd714cc245e"
+    },
+    {
+      "path": "scripts/verify-pos-customization.ts",
+      "sha256": "9dcb65d59cb9c6c754826f76d868ad735a72ca2f60d077854e27a3d1773c6777"
     }
   ]
 }

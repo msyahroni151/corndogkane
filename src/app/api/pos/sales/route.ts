@@ -90,9 +90,11 @@ export async function GET(request: Request) {
           name: l.productName,
           quantity: l.quantity,
           price: l.unitPrice,
+          addons: customizationLabels(readStoredCustomization(l.customization)).map(name => ({ name })),
         })),
       },
     },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }
+import { customizationLabels, readStoredCustomization } from "@/lib/pos-customization";

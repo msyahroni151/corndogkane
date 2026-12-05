@@ -5,6 +5,7 @@ import { refreshDailySales, salesAmounts } from "@/lib/daily-sales";
 import { canRecordOutletCrew } from "@/lib/outlet-operations";
 import { parseCivilDate, todayWib } from "@/lib/placements";
 import { hasCashierCheckIn } from "@/lib/pos-attendance";
+import { customizedPrice, customizationLabels, readStoredCustomization } from "@/lib/pos-customization";
 export async function postSale(
   db: PrismaClient,
   actor: { id: string; name: string; canManage: boolean },
@@ -80,11 +81,20 @@ export async function postSale(
         where: { id: { in: input.items.map((i) => i.productId) }, kind: "PRODUCT", active: true },
         include: { recipe: { include: { ingredient: true } } },
       });
-      if (products.length !== input.items.length)
+      if (products.length !== new Set(input.items.map(item => item.productId)).size)
         throw new SaleError("Menu berubah atau tidak aktif. Muat ulang daftar menu.");
+      const priceCatalog = products.map(product => ({ name: product.name, price: product.sellingPrice }));
+      // Coating variants provide the master price even when only Original is ordered.
+      const coatingCatalog = input.items.some(item => item.customization) ? await tx.inventoryItem.findMany({ where: { kind: "PRODUCT", active: true }, select: { name: true, sellingPrice: true } }) : [];
+      const catalogPrices = coatingCatalog.length ? coatingCatalog.map(p => ({ name: p.name, price: p.sellingPrice })) : priceCatalog;
+      const linePrice = (line: SaleInput["items"][number]) => {
+        const product = products.find(p => p.id === line.productId)!;
+        try { return customizedPrice({ name: product.name, price: product.sellingPrice }, line.customization, catalogPrices); }
+        catch (error) { throw new SaleError(error instanceof Error ? error.message : "Pilihan menu tidak valid."); }
+      };
       const total = input.items.reduce(
         (sum, line) =>
-          sum + products.find((p) => p.id === line.productId)!.sellingPrice * line.quantity,
+          sum + linePrice(line) * line.quantity,
         0,
       );
       if (
@@ -179,9 +189,10 @@ export async function postSale(
             saleId: sale.id,
             productId: product.id,
             productName: product.name,
+            ...(line.customization ? { customization: line.customization as unknown as Prisma.InputJsonValue } : {}),
             quantity: line.quantity,
-            unitPrice: product.sellingPrice,
-            total: product.sellingPrice * line.quantity,
+            unitPrice: linePrice(line),
+            total: linePrice(line) * line.quantity,
             recipe: product.recipe.map((r) => ({
               itemId: r.ingredientId,
               quantity: r.quantity.toString(),
@@ -271,6 +282,7 @@ export async function postSale(
       name: l.productName,
       quantity: l.quantity,
       price: l.unitPrice,
+      addons: customizationLabels(readStoredCustomization(l.customization)).map(name => ({ name })),
     })),
   };
 }

@@ -12,6 +12,7 @@ import { loadPosCatalog } from "@/lib/pos-catalog";
 import { UiIcon } from "@/components/ui-icon";
 import { cookies } from "next/headers";
 import { posOutletCookie } from "@/lib/pos-outlet-preference";
+import { customizationLabels, readStoredCustomization } from "@/lib/pos-customization";
 
 export default async function OrderHistoryPage({ searchParams }: { searchParams: Promise<{ date?: string; status?: string; page?: string }> }) {
   const user = await requireAccess("pos");
@@ -52,7 +53,7 @@ export default async function OrderHistoryPage({ searchParams }: { searchParams:
   const page = Math.min(pages, Math.max(1, Number.isSafeInteger(Number(query.page)) ? Number(query.page) : 1));
   const sales = draft ? [] : await db.saleTransaction.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 20, skip: (page - 1) * 20, select: {
     id: true, createdAt: true, cashierName: true, crewName: true, method: true, total: true, received: true,
-    outlet: { select: { name: true } }, lines: { select: { id: true, productName: true, quantity: true, unitPrice: true, total: true }, orderBy: { id: "asc" } },
+    outlet: { select: { name: true } }, lines: { select: { id: true, productName: true, quantity: true, unitPrice: true, total: true, customization: true }, orderBy: { id: "asc" } },
   } });
   const href = (isDraft: boolean, n = 1) => {
     const params = new URLSearchParams();
@@ -79,7 +80,7 @@ export default async function OrderHistoryPage({ searchParams }: { searchParams:
             <td className="pos-history-cashier-cell">{sale.cashierName}</td>
             <td>{sale.method}</td>
             <td className="whitespace-nowrap font-bold text-emerald-900">{rupiah(sale.total)}</td>
-            <td><details className="pos-history-order-details"><summary>Rincian pesanan</summary><div className="pos-history-order-items"><ul>{sale.lines.map(line => <li key={line.id}><span>{line.quantity} × {line.productName}<small>{rupiah(line.unitPrice)} / item</small></span><strong>{rupiah(line.total)}</strong></li>)}</ul><p>Crew: {sale.crewName}<br />Diterima: {rupiah(sale.received)}{sale.method === "TUNAI" && <><br />Kembalian: {rupiah(Math.max(0, sale.received - sale.total))}</>}</p></div></details></td>
+            <td><details className="pos-history-order-details"><summary>Rincian pesanan</summary><div className="pos-history-order-items"><ul>{sale.lines.map(line => <li key={line.id}><span>{line.quantity} × {line.productName}<small>{rupiah(line.unitPrice)} / item</small>{customizationLabels(readStoredCustomization(line.customization)).map(label => <small key={label}>{label}</small>)}</span><strong>{rupiah(line.total)}</strong></li>)}</ul><p>Crew: {sale.crewName}<br />Diterima: {rupiah(sale.received)}{sale.method === "TUNAI" && <><br />Kembalian: {rupiah(Math.max(0, sale.received - sale.total))}</>}</p></div></details></td>
           </tr>)}</tbody>
         </table></div>
         {!sales.length && <div className="grid justify-items-center gap-3 px-5 py-12 text-center text-slate-500"><UiIcon name="receipt" size={30} /><p>Belum ada transaksi selesai di {outlet.name} pada tanggal ini.</p><Link href="/pos" className="button-secondary mt-2">Buka POS Kasir</Link></div>}

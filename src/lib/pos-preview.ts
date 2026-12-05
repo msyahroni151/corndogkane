@@ -1,3 +1,4 @@
+import { parseCustomization, customizationKey, customizedPrice } from "@/lib/pos-customization";
 // Snapshot of the Corndog Kane cashier catalogue supplied by the user.
 // Reading this catalogue does not connect or send sales to the reference application.
 export const paymentMethods = ["QRIS", "TUNAI", "Shopee Food", "Grab Food", "GoFood"] as const;
@@ -461,7 +462,7 @@ export const referenceOutlets = [
 export function productPrice(product: PosProduct, method: PaymentMethod = "TUNAI") {
   return product.prices[method];
 }
-export type CartItem = { productId: string; quantity: number };
+export type CartItem = { productId: string; quantity: number; customization?: import("@/lib/pos-customization").PosCustomization };
 export type PreviewDraft = {
   id: string;
   createdAt: string;
@@ -478,7 +479,8 @@ export function normalizeCart(
   catalogue: readonly PosProduct[] = previewProducts,
 ): CartItem[] {
   if (!Array.isArray(value)) return [];
-  const result = new Map<string, number>();
+  const result = new Map<string, CartItem>();
+  const quantities = new Map<string, number>();
   for (const item of value.slice(0, 100)) {
     if (!item || typeof item !== "object") continue;
     const { productId, quantity } = item as CartItem;
@@ -489,9 +491,17 @@ export function normalizeCart(
       quantity > 100
     )
       continue;
-    result.set(productId, Math.min(100, (result.get(productId) || 0) + quantity));
+    let customization;
+    try { customization = item.customization === undefined ? undefined : parseCustomization(item.customization); } catch { continue; }
+    const normalized = { productId, quantity, ...(customization ? { customization } : {}) };
+    try { customizedPrice(catalogue.find(p => p.id === productId)!, customization, catalogue); } catch { continue; }
+    const available = Math.min(quantity, 100 - (quantities.get(productId) || 0));
+    if (available <= 0 || result.size >= 50 && !result.has(customizationKey(normalized))) continue;
+    quantities.set(productId, (quantities.get(productId) || 0) + available);
+    const key = customizationKey(normalized);
+    result.set(key, { ...normalized, quantity: (result.get(key)?.quantity || 0) + available });
   }
-  return Array.from(result, ([productId, quantity]) => ({ productId, quantity }));
+  return [...result.values()];
 }
 export function readPreviewDrafts(
   userId: string,
@@ -544,6 +554,6 @@ export function cartTotal(
 ) {
   return items.reduce((sum, item) => {
     const product = catalogue.find((product) => product.id === item.productId);
-    return sum + (product ? productPrice(product, method) : 0) * item.quantity;
+    return sum + (product ? customizedPrice({ name: product.name, price: productPrice(product, method) }, item.customization, catalogue.map(p => ({ name: p.name, price: productPrice(p, method) }))) : 0) * item.quantity;
   }, 0);
 }

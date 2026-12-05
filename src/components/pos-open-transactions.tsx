@@ -14,6 +14,7 @@ import {
 } from "@/lib/pos-preview";
 import { APP_TIME_ZONE } from "@/lib/local-date";
 import { rupiah } from "@/lib/money";
+import { customizationKey, customizationLabels } from "@/lib/pos-customization";
 export function PosOpenTransactions({
   userId,
   date,
@@ -89,7 +90,7 @@ export function PosOpenTransactions({
             <tbody>
               {visible.map((draft) => (
                 <tr key={draft.id}>
-                  <td data-label="Pesanan" className="max-w-[240px] break-all p-4 font-medium">{draft.id}</td>
+                  <td data-label="Pesanan" className="max-w-[240px] break-all p-4 font-medium">{draft.id}<details className="mt-2"><summary className="cursor-pointer text-xs text-emerald-700">Rincian pilihan</summary><ul className="mt-2 space-y-3 text-xs font-normal">{draft.items.map(item => <li key={customizationKey(item)}>{item.quantity} × {catalog.find(p => p.id === item.productId)?.name}{customizationLabels(item.customization).map(label => <small key={label} className="block text-slate-500">{label}</small>)}</li>)}</ul></details></td>
                   <td data-label="Waktu" className="p-4" data-sort-value={Date.parse(draft.createdAt)}>
                     {new Intl.DateTimeFormat("id-ID", {
                       day: "2-digit",

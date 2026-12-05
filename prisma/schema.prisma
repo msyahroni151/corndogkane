@@ -1102,6 +1102,7 @@ model SaleTransaction {
  @@map("sale_transactions")
 }
 model SaleLine {
+ customization Json?
  id String @id @default(cuid())
  saleId String
  sale SaleTransaction @relation(fields:[saleId],references:[id],onDelete:Restrict)
@@ -1114,7 +1115,7 @@ model SaleLine {
  recipe Json
  stockApplied Boolean @default(false)
  pendingReason String?
- @@unique([saleId,productId])
+ @@index([saleId,productId])
  @@index([productId])
  @@map("sale_lines")
 }

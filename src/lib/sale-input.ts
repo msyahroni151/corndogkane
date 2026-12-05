@@ -1,5 +1,6 @@
 import { paymentMethods, type PaymentMethod } from "@/lib/pos-preview";
 import { parseCivilDate } from "@/lib/placements";
+import { parseCustomization, customizationKey, type PosCustomization } from "@/lib/pos-customization";
 export class SaleError extends Error {}
 export type SaleInput = {
   key: string;
@@ -11,7 +12,7 @@ export type SaleInput = {
   received: number;
   quotedTotal: number;
   notes: string;
-  items: { productId: string; quantity: number }[];
+  items: { productId: string; quantity: number; customization?: PosCustomization }[];
 };
 export function parseSaleInput(raw: unknown): SaleInput {
   if (!raw || typeof raw !== "object" || Array.isArray(raw))
@@ -44,10 +45,20 @@ export function parseSaleInput(raw: unknown): SaleInput {
       throw new SaleError("Pilih menu terdaftar.");
     const quantity = integer(row.quantity, 100);
     if (!quantity) throw new SaleError("Jumlah menu minimal 1.");
-    return { productId: row.productId, quantity };
+    let customization;
+    if (row.customization !== undefined) {
+      try { customization = parseCustomization(row.customization); } catch (error) { throw new SaleError(error instanceof Error ? error.message : "Pilihan menu tidak valid."); }
+    }
+    return { productId: row.productId, quantity, ...(customization ? { customization } : {}) };
   });
-  if (new Set(items.map((i) => i.productId)).size !== items.length)
-    throw new SaleError("Menu yang sama cukup ditulis sekali.");
+  if (new Set(items.map(customizationKey)).size !== items.length)
+    throw new SaleError("Menu dengan pilihan yang sama cukup ditulis sekali.");
+  const quantities = new Map<string, number>();
+  for (const item of items) {
+    const total = (quantities.get(item.productId) || 0) + item.quantity;
+    if (total > 100) throw new SaleError("Jumlah maksimal 100 pcs per menu, termasuk semua pilihan.");
+    quantities.set(item.productId, total);
+  }
   return {
     key: text("key"),
     outletId: text("outletId"),
