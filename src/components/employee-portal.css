@@ -101,3 +101,6 @@
  .portal-identity > form { width:100%; }
  .portal-identity > form .field { flex:1; }
 }
+
+/* Tablet and desktop use the workspace sidebar; retain quick navigation on phones. */
+@media(min-width:768px) { .employee-portal .portal-nav { display:none; } }

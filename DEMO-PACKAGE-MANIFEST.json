@@ -1208,7 +1208,7 @@
     },
     {
       "path": "src/components/sidebar-link.tsx",
-      "sha256": "97024afe2c4c7be1c65d704743e5df17b59bd6493249a196c605b02b99877249"
+      "sha256": "e62debb309950a75ad1e9238c4e799b4a0c997c3bd086ef91531e2c75d4e7f19"
     },
     {
       "path": "src/components/sidebar-shell.tsx",
@@ -1216,7 +1216,7 @@
     },
     {
       "path": "src/components/sidebar.css",
-      "sha256": "22338e1baa51da21f4de314a15e01a87850661f2bc77399fb5955512fdeb26e0"
+      "sha256": "644e33b857ab393cc6ef7a6b3bc0f867c0af064e6f5650d658c15a49c30ff9fe"
     },
     {
       "path": "src/components/sortable-table.tsx",
@@ -1872,7 +1872,7 @@
     },
     {
       "path": "src/components/employee-portal.css",
-      "sha256": "3f8c95a6e343185de7a3b7f79c5f0ce4784439dbb20e80c91079ec7c7821bbf2"
+      "sha256": "03903abd44cd98c73550b98736354dd6ec3633f479bb4aa14ccf8551b2fdcfac"
     },
     {
       "path": "scripts/verify-portal-pay-estimate.ts",

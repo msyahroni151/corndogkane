@@ -42,7 +42,13 @@
   background: inherit;
   transform: rotate(45deg);
 }
-@media (min-width: 1024px) {
+@media (min-width: 768px) {
+  .workspace { display:grid; grid-template-columns:220px minmax(0,1fr); }
+  .workspace > aside { position:sticky; top:0; display:flex; flex-direction:column; height:100dvh; overflow:hidden; border-bottom:0; border-right:1px solid #e5ece8; }
+  .workspace .sidebar-menu-scroll { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+  .workspace #workspace-navigation { display:block; }
+  .workspace nav > button[aria-controls="workspace-navigation"] { display:none; }
+
   .sidebar-toggle {
     display: inline-flex;
   }
@@ -75,4 +81,16 @@
     padding-top: 12px;
     border-top: 1px solid #ffffff20;
   }
+}
+
+@media (min-width:1024px) {
+  .workspace { grid-template-columns:252px minmax(0,1fr); }
+}
+@media (min-width:768px) and (max-width:1023px) {
+  .workspace > aside { padding:22px 14px; }
+  .workspace .sidebar-brand { margin-bottom:24px; }
+  .workspace .sidebar-brand-copy > p:first-child { font-size:12px; }
+  .workspace .sidebar-footer { display:none; }
+  .workspace > div > .sticky header { padding:14px 18px; }
+  .workspace > div > main { padding:20px; }
 }

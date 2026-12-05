@@ -27,7 +27,7 @@ export function SidebarLink({
   const [position, setPosition] = useState<Position | null>(null);
   const visible = collapsed && position !== null;
   function show(event: MouseEvent<HTMLAnchorElement> | FocusEvent<HTMLAnchorElement>) {
-    if (!collapsed || !window.matchMedia("(min-width: 1024px)").matches) return;
+    if (!collapsed || !window.matchMedia("(min-width: 768px)").matches) return;
     const bounds = event.currentTarget.getBoundingClientRect();
     setPosition({
       left: bounds.right + 12,
