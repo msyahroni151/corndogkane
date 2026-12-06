@@ -479,7 +479,7 @@ model PosExpense {
   operation OutletOperation @relation(fields: [operationId], references: [id], onDelete: Restrict)
   description String @db.VarChar(500)
   amount Int
-  photo Bytes
+  photo Bytes?
   creatorName String @db.VarChar(150)
   createdById String
   createdBy User @relation(fields: [createdById], references: [id], onDelete: Restrict)

@@ -1,0 +1,1 @@
+ALTER TABLE "pos_expenses" ALTER COLUMN "photo" DROP NOT NULL;

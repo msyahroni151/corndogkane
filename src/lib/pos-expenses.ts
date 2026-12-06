@@ -14,11 +14,11 @@ export function parsePosExpense(raw: unknown) {
   if (typeof b.amount !== "number" || !Number.isSafeInteger(b.amount) || b.amount < 1 || b.amount > 1000000000) throw new PosExpenseError("Nominal pengeluaran harus Rp1 sampai Rp1.000.000.000.");
   if (typeof b.date !== "string") throw new PosExpenseError("Tanggal pengeluaran tidak valid.");
   try { parseCivilDate(b.date); } catch { throw new PosExpenseError("Tanggal pengeluaran tidak valid."); }
-  if (typeof b.photo !== "string") throw new PosExpenseError("Foto bukti pengeluaran wajib diambil.");
-  return { key: b.key, outletId: b.outletId, date: b.date, description: b.description.trim(), amount: b.amount, photo: b.photo };
+  if (b.photo != null && typeof b.photo !== "string") throw new PosExpenseError("Foto bukti pengeluaran tidak valid.");
+  return { key: b.key, outletId: b.outletId, date: b.date, description: b.description.trim(), amount: b.amount, photo: typeof b.photo === "string" ? b.photo : "" };
 }
 export async function postPosExpense(db: PrismaClient, actor: { id: string; name: string; employeeId?: string | null; canManage: boolean }, input: ReturnType<typeof parsePosExpense>) {
-  const photo = await prepareExpensePhoto(input.photo);
+  const photo = input.photo ? await prepareExpensePhoto(input.photo) : null;
   const requestHash = createHash("sha256").update(JSON.stringify({ actor: actor.id, ...input })).digest("hex");
   return db.$transaction(async tx => {
     const previous = await tx.posExpense.findUnique({ where: { postingKey: input.key }, select: { id: true, requestHash: true, createdById: true } });

@@ -34,10 +34,11 @@ export default async function ExpenseHistoryPage({ searchParams }: { searchParam
       { sales: { some: { source: "POS", createdById: user.id } } },
     ] } : {}),
   }, select: { id: true, date: true, crewName: true, expenseAmount: true, expenseNotes: true, posExpenses: { select: { id: true, description: true, amount: true, creatorName: true, createdAt: true, previousNotes: true }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] } }, orderBy: { date: "desc" } });
+  const photos = new Set((await db.posExpense.findMany({ where: { operationId: { in: entries.map(entry => entry.id) }, photo: { not: null } }, select: { id: true } })).map(expense => expense.id));
   const total = entries.reduce((sum, entry) => sum + (entry.expenseAmount || 0), 0);
   const rows = entries.flatMap(entry => {
     const posted = entry.posExpenses.reduce((sum, expense) => sum + expense.amount, 0), legacy = Math.max(0, (entry.expenseAmount || 0) - posted);
-    return [...entry.posExpenses.map(expense => ({ id: expense.id, date: entry.date, name: expense.creatorName, description: expense.description, amount: expense.amount, photo: true })), ...(legacy ? [{ id: entry.id, date: entry.date, name: entry.crewName, description: posted ? entry.posExpenses.at(-1)?.previousNotes?.trim() || "Pengeluaran rekap sebelumnya" : entry.expenseNotes?.trim() || "Keterangan belum diisi", amount: legacy, photo: false }] : [])];
+    return [...entry.posExpenses.map(expense => ({ id: expense.id, date: entry.date, name: expense.creatorName, description: expense.description, amount: expense.amount, photo: photos.has(expense.id) })), ...(legacy ? [{ id: entry.id, date: entry.date, name: entry.crewName, description: posted ? entry.posExpenses.at(-1)?.previousNotes?.trim() || "Pengeluaran rekap sebelumnya" : entry.expenseNotes?.trim() || "Keterangan belum diisi", amount: legacy, photo: false }] : [])];
   });
   const manager = canManageOutletSales(user);
   const scheduled = !manager && date === todayWib() ? await db.schedule.findMany({ where: { outletId: outlet.id, date: parseCivilDate(date), employeeId: user.employeeId || "NONE", status: { in: ["KERJA", "OPENINGAN"] } }, select: { updatedAt: true, portalCaptures: cashierCaptureSelect, attendance: { select: { status: true, checkInMinutes: true } } } }) : [];
