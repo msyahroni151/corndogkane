@@ -8,14 +8,14 @@ export default async function Page() {
     loadReceiptTemplates(),
     getPrisma().outlet.findMany({
       where: { active: true, closed: false, area: { active: true } },
-      select: { id: true, name: true },
+      select: { id: true, name: true, address: true, qris: { select: { updatedAt: true } } },
       orderBy: { name: "asc" },
     }),
   ]);
   return (
     <ReceiptTemplateEditor
       records={records}
-      outlets={outlets}
+      outlets={outlets.map(o => ({ id: o.id, name: o.name, address: o.address, qrisImageUrl: o.qris ? `/api/outlets/${encodeURIComponent(o.id)}/qris?v=${encodeURIComponent(o.qris.updatedAt.toISOString())}` : undefined }))}
       sampleDate={new Date().toISOString()}
     />
   );

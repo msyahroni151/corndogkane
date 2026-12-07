@@ -29,7 +29,8 @@ export function ReceiptPaper({
       </div>
     ),
     priced = kind === "CUSTOMER",
-    summary = data.settlement;
+    summary = data.settlement,
+    address = data.outletAddress === undefined ? s.address : data.outletAddress?.trim();
   let logoUrl = s.logoUrl === "/corndog-kane-logo.png" ? s.logoUrl : "";
   try {
     if (new URL(s.logoUrl).protocol === "https:") logoUrl = s.logoUrl;
@@ -55,7 +56,7 @@ export function ReceiptPaper({
         )}
         <h2>{s.brand}</h2>
         {s.showOutlet && data.outlet && <p>{data.outlet}</p>}
-        {s.address && <p className="receipt-small receipt-multiline">{s.address}</p>}
+        {address && <p className="receipt-small receipt-multiline">{address}</p>}
         {s.phone && <p className="receipt-small">Telp. {s.phone}</p>}
         {s.email && <p className="receipt-small">{s.email}</p>}
         {s.website && <p className="receipt-small">{s.website}</p>}
@@ -138,6 +139,14 @@ export function ReceiptPaper({
           )}
         </>
       )}
+      {priced && data.method === "QRIS" && !data.cancelled && data.qrisImageUrl && (
+        <section className="receipt-center" aria-label="QRIS pembayaran" style={{ breakInside: "avoid", marginTop: "3mm" }}>
+          <hr /><p><strong>Pembayaran QRIS</strong></p>
+          <Image src={data.qrisImageUrl} alt="Kode QRIS outlet" width={160} height={160} unoptimized loading="eager" style={{ display: "block", width: "40mm", height: "auto", maxWidth: "100%", margin: "2mm auto", objectFit: "contain" }} />
+          <p className="receipt-small">{data.outlet}</p>
+          <p className="receipt-small">Pastikan penerima dan nominal sesuai.</p>
+        </section>
+      )}
       {s.showLoyalty && typeof data.loyaltyEarned === "number" && (
         <p className="receipt-small receipt-center">Poin diperoleh: {data.loyaltyEarned}</p>
       )}
@@ -185,6 +194,8 @@ export function PrintableReceipt({
         await sendThermalReceipt(rasterReceiptBytes(canvas));
         return;
       }
+      const qr = element.querySelector<HTMLImageElement>('img[alt="Kode QRIS outlet"]');
+      if (qr) { await qr.decode(); if (!qr.naturalWidth) throw Error("QRIS gagal dimuat. Coba cetak kembali dari riwayat pesanan."); }
       await Promise.race([
         Promise.all(
           [...element.querySelectorAll("img")].map((img) => img.decode?.().catch(() => {})),

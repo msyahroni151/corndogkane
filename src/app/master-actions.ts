@@ -1,4 +1,5 @@
 "use server";
+import { readOutletQris } from "@/lib/outlet-qris";
 import { readOutletLocation } from "@/lib/outlet-location";
 import { readOutletHours, type OutletHours } from "@/lib/outlet-settings";
 import { allocateBusinessId } from "@/lib/business-id";
@@ -82,6 +83,7 @@ export async function saveOutlet(_: FormState, form: FormData): Promise<FormStat
   );
   await requireAccess("master-outlet");
   const existingId = read(form, "existingId");
+  let qris: Awaited<ReturnType<typeof readOutletQris>>;
   let data: {
       name: string;
       nameCode: string | null;
@@ -97,6 +99,7 @@ export async function saveOutlet(_: FormState, form: FormData): Promise<FormStat
     },
     id: string;
   try {
+    qris = await readOutletQris(form);
     const nameCode = read(form, "nameCode").toUpperCase();
     const ownershipType = read(form, "ownershipType");
     if (form.getAll("ownershipType").length !== 1 || !isOutletOwnership(ownershipType))
@@ -135,6 +138,13 @@ export async function saveOutlet(_: FormState, form: FormData): Promise<FormStat
         error.name = "ValidationError";
         throw error;
       }
+      if (existingId && qris.action !== "KEEP") {
+        await tx.$executeRaw`SELECT id FROM outlets WHERE id=${existingId} FOR UPDATE`;
+        const current = await tx.outletQris.findUnique({ where: { outletId: existingId }, select: { updatedAt: true } });
+        if ((current?.updatedAt.toISOString() || "") !== read(form, "qrisVersion")) {
+          const error = new Error("QRIS telah diubah. Muat ulang outlet sebelum mengganti atau menghapus QRIS."); error.name = "ValidationError"; throw error;
+        }
+      }
       if (existingId) await tx.outlet.update({ where: { id: existingId }, data });
       else {
         if (!id) {
@@ -142,10 +152,14 @@ export async function saveOutlet(_: FormState, form: FormData): Promise<FormStat
         }
         await tx.outlet.create({ data: { id, ...data } });
       }
+      if (qris.action === "REMOVE") await tx.outletQris.deleteMany({ where: { outletId: id } });
+      if (qris.action === "REPLACE" && qris.image) await tx.outletQris.upsert({ where: { outletId: id }, create: { outletId: id, image: qris.image }, update: { image: qris.image } });
     });
   } catch (error) {
     return failed(error);
   }
+  revalidatePath("/pos");
+  revalidatePath("/template-struk");
   revalidatePath("/master");
   revalidatePath("/master-area");
   revalidatePath("/master-outlet");

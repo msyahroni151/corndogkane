@@ -1,4 +1,5 @@
 "use client";
+import { OutletQrisFields } from "@/components/outlet-qris-fields";
 import { OutletLocationFields } from "@/components/outlet-location-fields";
 import { LocalInput } from "@/components/local-input";
 import { useActionState, useEffect, useRef, useState } from "react";
@@ -28,10 +29,12 @@ export function OutletForm({
     latitude?: number | null;
     longitude?: number | null;
     address?: string | null;
+    qrisVersion?: string;
   };
   successRoute: string;
   cancelRoute: string;
 }) {
+  const [qrisBusy, setQrisBusy] = useState(false);
   const [name, setName] = useState(initial?.name || ""),
     [nameCode, setNameCode] = useState(initial?.nameCode || ""),
     [area, setArea] = useState(initial?.areaId || ""),
@@ -65,7 +68,7 @@ export function OutletForm({
       {initial && <input name="existingId" type="hidden" value={initial.id} />}
       <input name="dailyRate" type="hidden" value={rate} />
       <input name="operatingHours" type="hidden" value={JSON.stringify(hours)} />
-      <fieldset disabled={pending} className="space-y-5">
+      <fieldset disabled={pending || qrisBusy} className="space-y-5">
         <fieldset>
           <legend className="mb-2 text-sm font-semibold">Jenis kepemilikan outlet *</legend>
           <p className="mb-3 text-xs text-slate-500">Pilih satu jenis outlet. Warna penandanya mengikuti pilihan ini.</p>
@@ -143,6 +146,7 @@ export function OutletForm({
           </label>
         </div>
         <OutletLocationFields initial={initial} />
+        <OutletQrisFields initialUrl={initial?.qrisVersion ? `/api/outlets/${encodeURIComponent(initial.id)}/qris?v=${encodeURIComponent(initial.qrisVersion)}` : undefined} version={initial?.qrisVersion} onBusy={setQrisBusy} />
         <section>
           <h3 className="font-bold">Jam Operasional Senin–Minggu</h3>
           <p className="mb-4 mt-1 text-xs text-slate-500">
@@ -201,7 +205,7 @@ export function OutletForm({
         <button
           type="button"
           className="button-secondary"
-          disabled={pending}
+          disabled={pending || qrisBusy}
           onClick={() => {
             close?.();
             router.push(cancelRoute);
@@ -209,7 +213,7 @@ export function OutletForm({
         >
           Batal
         </button>
-        <button className="button-primary" disabled={pending}>
+        <button className="button-primary" disabled={pending || qrisBusy}>
           {pending ? "Menyimpan…" : initial ? "Simpan perubahan" : "Simpan outlet"}
         </button>
       </div>

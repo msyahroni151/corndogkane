@@ -33,7 +33,7 @@ export async function MasterPage({
   const [areas, outlets] = await Promise.all([
     db.area.findMany({ orderBy: { name: "asc" } }),
     kind === "outlet"
-      ? db.outlet.findMany({ include: { area: true }, orderBy: { name: "asc" } })
+      ? db.outlet.findMany({ include: { area: true, qris: { select: { updatedAt: true } } }, orderBy: { name: "asc" } })
       : Promise.resolve([]),
   ]);
   const term = q.toLocaleLowerCase("id-ID");
@@ -194,6 +194,7 @@ export async function MasterPage({
                           latitude: editOutlet.latitude,
                           longitude: editOutlet.longitude,
                           address: editOutlet.address,
+                          qrisVersion: editOutlet.qris?.updatedAt.toISOString(),
                         }
                       : undefined
                   }

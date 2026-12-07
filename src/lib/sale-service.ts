@@ -263,13 +263,15 @@ export async function postSale(
   );
   const sale = await db.saleTransaction.findUniqueOrThrow({
     where: { id },
-    include: { lines: true, outlet: { select: { name: true } } },
+    include: { lines: true, outlet: { select: { name: true, address: true, qris: { select: { updatedAt: true } } } } },
   });
   return {
     id: sale.id,
     dateISO: sale.createdAt.toISOString(),
     outletId: sale.outletId,
     outlet: sale.outlet.name,
+        outletAddress: sale.outlet.address,
+        qrisImageUrl: sale.method === "QRIS" && sale.outlet.qris ? `/api/outlets/${encodeURIComponent(sale.outletId)}/qris?v=${encodeURIComponent(sale.outlet.qris.updatedAt.toISOString())}` : undefined,
     cashier: sale.cashierName,
     crew: sale.crewName,
     method: sale.method,

@@ -22,12 +22,13 @@ export function ReceiptTemplateEditor({
   sampleDate,
 }: {
   records: ReceiptTemplateRecord[];
-  outlets: { id: string; name: string }[];
+  outlets: { id: string; name: string; address: string | null; qrisImageUrl?: string }[];
   sampleDate: string;
 }) {
   const [submittingKey, setSubmittingKey] = useState(""),
     [scope, setScope] = useState("GLOBAL"),
     [sampleItemCount, setSampleItemCount] = useState(2),
+    [sampleMethod, setSampleMethod] = useState("TUNAI"),
     [kind] = useState<ReceiptKind>("CUSTOMER"),
     [drafts, setDrafts] = useState<Record<string, Draft>>({}),
     [printJob, setPrintJob] = useState<{
@@ -99,9 +100,11 @@ export function ReceiptTemplateEditor({
     id: "CONTOH-0001",
     dateISO: sampleDate,
     outlet,
+    outletAddress: scope === "GLOBAL" ? undefined : outlets.find(o => o.id === scope)?.address ?? null,
     cashier: "Kasir Contoh",
-    method: "TUNAI",
-    received: Math.ceil(total / 10000) * 10000,
+    method: sampleMethod,
+    qrisImageUrl: outlets.find(o => o.id === scope)?.qrisImageUrl,
+    received: sampleMethod === "QRIS" ? total : Math.ceil(total / 10000) * 10000,
     total,
     discount: 1000,
     tax: 0,
@@ -166,6 +169,13 @@ export function ReceiptTemplateEditor({
         <div className="flex flex-wrap items-end gap-2">
           <ReceiptPrinterControl />
           <label className="field">
+            Pembayaran contoh
+            <select value={sampleMethod} onChange={e => setSampleMethod(e.target.value)}>
+              <option value="TUNAI">Tunai</option><option value="QRIS">QRIS</option>
+            </select>
+            {sampleMethod === "QRIS" && !sample.qrisImageUrl && <span className="text-xs text-slate-500">Pilih outlet yang sudah memiliki QRIS di Master Outlet.</span>}
+          </label>
+          <label className="field">
             Isi contoh struk
             <select
               value={sampleItemCount}
@@ -225,10 +235,13 @@ export function ReceiptTemplateEditor({
                 <textarea
                   rows={3}
                   maxLength={500}
-                  value={settings.address}
+                  value={scope === "GLOBAL" ? settings.address : sample.outletAddress || ""}
+                  readOnly={scope !== "GLOBAL"}
+                  placeholder={scope !== "GLOBAL" ? "Alamat belum diisi di Master Outlet" : "Alamat contoh"}
                   onChange={(e) => change("address", e.target.value)}
                 />
               </label>
+              <p className="text-xs leading-5 text-slate-500">{scope === "GLOBAL" ? "Pada transaksi, alamat otomatis mengikuti Master Outlet masing-masing." : "Otomatis dari Master Outlet. Ubah alamat melalui Master Outlet agar struk mengikuti data terbaru."}</p>
               {text("phone", "Telepon", 50, "tel")}
               {text("email", "Email", 254, "email")}
               {text("website", "Website", 500, "url", "https://...")}

@@ -29,6 +29,8 @@ import { customizedPrice, customizationKey, customizationLabels, parseCustomizat
 export type PosOutlet = { id: string; name: string; areaName: string; reference?: boolean };
 type Receipt = {
   dateISO: string;
+  qrisImageUrl?: string;
+  outletAddress?: string | null;
   outletId: string;
   kind: ReceiptKind;
   preview: boolean;

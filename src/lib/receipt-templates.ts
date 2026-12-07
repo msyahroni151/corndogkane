@@ -47,6 +47,9 @@ export type ReceiptTemplateRecord = {
   settings: ReceiptSettings;
 };
 export type ReceiptData = {
+  // null means the selected outlet has no address; do not use another outlet/template address.
+  outletAddress?: string | null;
+  qrisImageUrl?: string;
   id: string;
   dateISO: string;
   outlet: string;

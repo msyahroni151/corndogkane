@@ -68,7 +68,7 @@ export async function GET(request: Request) {
       ...(id ? { id } : key ? { postingKey: key } : { id: "NONE" }),
       ...(!hasPermission(user, "monitoring-outlet") ? { createdById: user.id } : {}),
     },
-    include: { lines: true, outlet: { select: { name: true } } },
+    include: { lines: true, outlet: { select: { name: true, address: true, qris: { select: { updatedAt: true } } } } },
   });
   if (!sale) return Response.json({ error: "Transaksi tidak ditemukan." }, { status: 404 });
   return Response.json(
@@ -78,6 +78,8 @@ export async function GET(request: Request) {
         dateISO: sale.createdAt.toISOString(),
         outletId: sale.outletId,
         outlet: sale.outlet.name,
+        outletAddress: sale.outlet.address,
+        qrisImageUrl: sale.method === "QRIS" && sale.outlet.qris ? `/api/outlets/${encodeURIComponent(sale.outletId)}/qris?v=${encodeURIComponent(sale.outlet.qris.updatedAt.toISOString())}` : undefined,
         cashier: sale.cashierName,
         crew: sale.crewName,
         source: sale.source,

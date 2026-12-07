@@ -158,6 +158,7 @@ model Area {
 }
 
 model Outlet {
+  qris OutletQris?
   dailyStatuses OutletDailyStatus[]
   sales SaleTransaction[]
   stockReturns StockReturn[]
@@ -1278,4 +1279,13 @@ model SecuritySetting {
  // Existing photos are preserved; deletion is deliberately not automated.
  updatedAt DateTime @default(now()) @updatedAt
  @@map("security_settings")
+}
+
+// Images are loaded separately so outlet lists never include binary payloads.
+model OutletQris {
+  outletId String @id
+  outlet Outlet @relation(fields: [outletId], references: [id], onDelete: Cascade)
+  image Bytes
+  updatedAt DateTime @updatedAt
+  @@map("outlet_qris")
 }
