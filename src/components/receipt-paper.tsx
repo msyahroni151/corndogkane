@@ -2,6 +2,8 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { receiptCanvas, rasterReceiptBytes } from "@/lib/receipt-raster";
+import { sendThermalReceipt, thermalPrinterEnabled } from "@/lib/thermal-printer";
 import {
   receiptDate,
   receiptMoney,
@@ -175,6 +177,14 @@ export function PrintableReceipt({
     async function print() {
       const element = ref.current;
       if (!element) return;
+      if (thermalPrinterEnabled()) {
+        const article = element.querySelector<HTMLElement>("article");
+        if (!article) throw Error("Pratinjau struk belum siap.");
+        const canvas = await receiptCanvas(article, settings.paperWidth);
+        if (cancelled) return;
+        await sendThermalReceipt(rasterReceiptBytes(canvas));
+        return;
+      }
       await Promise.race([
         Promise.all(
           [...element.querySelectorAll("img")].map((img) => img.decode?.().catch(() => {})),
@@ -208,7 +218,7 @@ export function PrintableReceipt({
         settings.paperWidth +
         "mm " +
         height +
-        "mm; margin:0; } @media print { html,body { margin:0!important;padding:0!important; } body > #pos-print-receipt { box-sizing:border-box!important; width:" +
+        "mm; margin:0; } @media print { html,body { display:block!important; position:static!important; margin:0!important; padding:0!important; min-height:0!important; height:auto!important; overflow:visible!important; transform:none!important; zoom:1!important; } body > #pos-print-receipt { display:flow-root!important; position:static!important; min-height:0!important; height:auto!important; break-before:auto!important; break-after:auto!important; box-sizing:border-box!important; width:" +
         settings.paperWidth +
         "mm!important;max-width:none!important;margin:0!important;padding:4mm!important; } }";
       await new Promise<void>((resolve) =>
@@ -216,13 +226,13 @@ export function PrintableReceipt({
       );
       if (!cancelled) window.print();
     }
-    print().catch(() =>
-      setError("Struk belum dapat dicetak. Periksa gambar logo dan coba kembali."),
+    print().catch((reason) =>
+      setError(reason instanceof Error ? reason.message : "Struk belum dapat dicetak. Periksa koneksi printer dan coba kembali."),
     );
     return () => {
       cancelled = true;
     };
-  }, [printKey, settings, data]);
+  }, [printKey, settings, data, kind]);
   return (
     <>
       {error && (

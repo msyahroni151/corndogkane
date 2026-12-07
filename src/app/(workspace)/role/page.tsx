@@ -7,6 +7,7 @@ import { permissionMenus, rolePermissions } from "@/lib/permissions";
 import { SortableTable } from "@/components/sortable-table";
 import { FormDialog } from "@/components/form-dialog";
 import { AccessRoleForm, LoginAccountForm } from "@/components/role-settings-forms";
+import { securityEventIdentity } from "@/lib/security-event-identity";
 function Status({ active }: { active: boolean }) {
   return (
     <span
@@ -73,7 +74,8 @@ export default async function RolePage({
           createdAt: true,
           action: true,
           outcome: true,
-          user: { select: { name: true } },
+          metadata: true,
+          user: { select: { name: true, email: true } },
         },
       })
     : [];
@@ -281,7 +283,7 @@ export default async function RolePage({
             <table className="w-full text-left text-sm">
               <thead>
                 <tr>
-                  {["Waktu (WIB)", "Aktivitas", "Hasil", "Akun"].map((title) => (
+                  {["Waktu (WIB)", "Aktivitas", "Hasil", "Akun / Email"].map((title) => (
                     <th key={title} className="p-4">
                       {title}
                     </th>
@@ -289,16 +291,18 @@ export default async function RolePage({
                 </tr>
               </thead>
               <tbody>
-                {events.map((event) => (
+                {events.map((event) => {
+                  const identity = securityEventIdentity(event);
+                  return (
                   <tr key={event.id} className="border-t border-slate-100">
                     <td className="p-4">
                       {event.createdAt.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" })}
                     </td>
                     <td className="p-4">{event.action}</td>
                     <td className="p-4">{event.outcome}</td>
-                    <td className="p-4">{event.user?.name || "—"}</td>
+                    <td className="p-4"><p className="break-words font-medium">{identity.name}</p>{identity.email && <p className="mt-1 break-all text-xs text-slate-500">{identity.email}</p>}{event.action === "LOGIN_FAILED" && <p className="mt-1 text-xs text-slate-400">Akun/email yang dicoba</p>}</td>
                   </tr>
-                ))}
+                );})}
               </tbody>
             </table>
             {!events.length && (

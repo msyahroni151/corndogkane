@@ -100,7 +100,7 @@ export function defaultReceiptSettings(kind: ReceiptKind = "CUSTOMER"): ReceiptS
           : kind === "PRODUCTION"
             ? "Siapkan pesanan sesuai rincian di atas"
             : "Periksa glaze, topping, dan saus sebelum diserahkan",
-    paperWidth: 80,
+    paperWidth: 58,
     currencyFormat: "RP",
     dateFormat: "DD/MM/YYYY HH:mm",
     taxLabel: "Pajak",

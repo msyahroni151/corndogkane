@@ -15,6 +15,7 @@ import {
   type PaymentMethod,
 } from "@/lib/pos-preview";
 import { PrintableReceipt } from "@/components/receipt-paper";
+import { ReceiptPrinterControl } from "@/components/receipt-printer-control";
 import {
   resolveReceiptSettings,
   type ReceiptKind,
@@ -433,6 +434,7 @@ export function PosCashier({
           </p>
         </div>
         <div className="kane-outlet-controls">
+          <ReceiptPrinterControl />
           <span className="text-xs text-slate-500">{userName}</span>
           <label>
             <span className="sr-only">Outlet kasir</span>

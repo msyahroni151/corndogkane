@@ -3,6 +3,7 @@ import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { saveReceiptTemplate } from "@/app/receipt-template-actions";
 import { ReceiptPaper, PrintableReceipt } from "@/components/receipt-paper";
+import { ReceiptPrinterControl } from "@/components/receipt-printer-control";
 import {
   defaultReceiptSettings,
   receiptKindLabels,
@@ -26,6 +27,7 @@ export function ReceiptTemplateEditor({
 }) {
   const [submittingKey, setSubmittingKey] = useState(""),
     [scope, setScope] = useState("GLOBAL"),
+    [sampleItemCount, setSampleItemCount] = useState(2),
     [kind] = useState<ReceiptKind>("CUSTOMER"),
     [drafts, setDrafts] = useState<Record<string, Draft>>({}),
     [printJob, setPrintJob] = useState<{
@@ -68,7 +70,30 @@ export function ReceiptTemplateEditor({
   }
   const product = previewProducts[0],
     second = previewProducts.find((p) => p.name === "Mix Original") || previewProducts[1],
-    subtotal = product.price * 2 + second.price,
+    sampleItems: ReceiptData["items"] = [
+      {
+        name: product.name,
+        quantity: 2,
+        price: product.price,
+        addons: [{ name: "Saus: Saos Cabe, Saos Tomat" }],
+      },
+      {
+        name: second.name,
+        quantity: 1,
+        price: second.price,
+        addons: [{ name: "Packing: pisahkan saus" }],
+      },
+      ...Array.from({ length: sampleItemCount - 2 }, (_, index) => {
+        const item = previewProducts[(index + 2) % previewProducts.length];
+        return {
+          name: item.name,
+          quantity: 1 + (index % 3),
+          price: item.price,
+          addons: [{ name: index % 2 ? "Saus: Saos Keju, Saos Lava" : "Tambahan: Nori, Chili Powder" }],
+        };
+      }),
+    ],
+    subtotal = sampleItems.reduce((sum, item) => sum + item.quantity * item.price, 0),
     total = subtotal - 1000;
   const sample: ReceiptData = {
     id: "CONTOH-0001",
@@ -84,20 +109,7 @@ export function ReceiptTemplateEditor({
     loyaltyEarned: 10,
     loyaltyBalance: 100,
     preview: true,
-    items: [
-      {
-        name: product.name,
-        quantity: 2,
-        price: product.price,
-        addons: [{ name: "Saus: Saos Cabe, Saos Tomat" }],
-      },
-      {
-        name: second.name,
-        quantity: 1,
-        price: second.price,
-        addons: [{ name: "Packing: pisahkan saus" }],
-      },
-    ],
+    items: sampleItems,
     settlement: {
       transactions: 1,
       total,
@@ -151,7 +163,20 @@ export function ReceiptTemplateEditor({
             ))}
           </select>
         </label>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-end gap-2">
+          <ReceiptPrinterControl />
+          <label className="field">
+            Isi contoh struk
+            <select
+              value={sampleItemCount}
+              disabled={pending}
+              onChange={(event) => setSampleItemCount(Number(event.target.value))}
+            >
+              <option value={2}>2 item</option>
+              <option value={10}>10 item</option>
+              <option value={20}>20 item</option>
+            </select>
+          </label>
           <button
             type="button"
             className="button-secondary"

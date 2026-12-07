@@ -509,156 +509,81 @@
 }
 .operation-dialog {
   margin: auto;
-  max-height: 90dvh;
   width: calc(100% - 32px);
-  max-width: 860px;
-  border: 1px solid #dfe8e2;
-  border-radius: 18px;
+  max-width: 1120px;
+  max-height: 94dvh;
+  border: 1px solid #dce7e0;
+  border-radius: 24px;
   padding: 0;
-  background: white;
+  background: #f5f8f6;
   color: #213e30;
-  overflow-y: auto;
-  box-shadow: 0 24px 80px #173c2d30;
+  overflow: hidden;
+  box-shadow: 0 28px 100px #102d2540;
 }
-.operation-dialog::backdrop {
-  background: #132d2166;
-}
+.operation-dialog[open] { display: flex; flex-direction: column; }
+.operation-dialog::backdrop { background: #10251ed0; backdrop-filter: blur(4px); }
 .operation-dialog-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 15px;
-  position: sticky;
-  top: 0;
-  z-index: 4;
-  padding: 20px 24px;
-  background: white;
-  border-bottom: 1px solid #e5ece8;
+  display: flex; align-items: center; justify-content: space-between; gap: 18px;
+  flex: none; padding: 22px 26px; background: linear-gradient(110deg,#edf5ef,#fff 70%);
+  border-bottom: 1px solid #dce7e0;
 }
-.operation-dialog-header h2 {
-  font-size: 18px;
-  font-weight: 750;
+.operation-dialog-header > div { min-width: 0; }
+.operation-dialog-header h2 { font-size: 20px; font-weight: 750; line-height: 1.4; overflow-wrap: anywhere; }
+.operation-dialog-header p { margin-top: 5px; color: #708078; font-size: 12px; line-height: 1.6; }
+.operation-dialog-header > button { flex: none; }
+.operation-dialog-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 20px 24px; font-size: 13px; scrollbar-width: thin; scrollbar-color: #c4d3c8 transparent; }
+.operation-dialog-body form > fieldset { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; align-items: start; min-width: 0; }
+.operation-dialog-body form > fieldset > :is(.operation-crews,.operation-totals,.operation-form-note,.operation-amount-note,label,fieldset) { grid-column: 1 / -1; }
+.operation-dialog-body form > fieldset > fieldset:not(.hidden) { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 14px; }
+.operation-dialog-body :is(.operation-product-group,.operation-crews) { min-width: 0; margin: 0; padding: 18px; border: 1px solid #dfe8e2; border-radius: 16px; background: #fff; }
+.operation-dialog-body form > fieldset > label { margin: 0; padding: 16px 18px; border: 1px solid #dfe8e2; border-radius: 16px; background: #fff; }
+.operation-crews,.operation-payment-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; align-items: start; }
+.operation-dialog .field { min-width: 0; margin: 0; gap: 8px; line-height: 1.5; }
+.operation-dialog :is(input,select,textarea) { min-width: 0; max-width: 100%; border-radius: 10px; border-color: #dce5df; background-color: #fff; font-size: 13px; }
+.operation-dialog :is(input,select) { min-height: 44px; }
+.operation-dialog :is(input,select,textarea):focus-visible { outline: 2px solid #56946b; outline-offset: 2px; }
+.operation-dialog :is(input,select,textarea):disabled { background-color: #f2f5f3; color: #64766c; }
+.operation-dialog-body > .operation-date { max-width: none; margin: 0 0 16px; padding: 16px 18px; border: 1px solid #dfe8e2; border-radius: 16px; background: #fff; }
+.operation-dialog-body > .operation-date input { max-width: 280px; }
+.operation-product-group h3 { display: flex; align-items: center; gap: 9px; margin-bottom: 16px; padding-bottom: 11px; border-bottom: 1px solid #edf2ee; font-size: 14px; font-weight: 700; }
+.operation-product-group h3::before { content: ''; width: 4px; height: 15px; flex: none; border-radius: 3px; background: #61916e; }
+.operation-product-group .operation-date { max-width: none; margin: 0; }
+.operation-product-grid { display: grid; grid-template-columns: minmax(0,1fr); gap: 9px; }
+.operation-product-input { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 10px; border: 1px solid #e5ece7; border-radius: 11px; background: #f9fbfa; }
+.operation-product-input > span { flex: 1; min-width: 0; }
+.operation-product-input strong,.operation-product-input span small { display: block; overflow-wrap: anywhere; }
+.operation-product-input span small { margin-top: 3px; color: #82928a; font-size: 11px; }
+.operation-product-input input { width: 64px; min-width: 0; min-height: 38px; padding: 7px; border: 1px solid #dce5df; border-radius: 8px; text-align: center; background: #fff; }
+.operation-product-input > small { color: #82928a; font-size: 10px; }
+.operation-dialog-body .operation-totals { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin: 0; padding: 16px; border: 1px solid #dce9df; border-radius: 16px; background: #eaf3ec; }
+.operation-totals > div { display: flex; flex-direction: column; gap: 7px; min-width: 0; padding: 12px; border-radius: 11px; background: #ffffffb3; }
+.operation-totals span { font-size: 12px; color: #61776a; }
+.operation-totals strong { font-size: 18px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.operation-form-note { margin-top: 12px; color: #75877c; font-size: 12px; line-height: 1.65; }
+.operation-dialog-body form > fieldset > .operation-form-note { margin: 0; padding-inline: 4px; }
+.operation-amount-note { margin: 0; padding: 12px 14px; border: 1px solid #f1dbb8; border-radius: 11px; background: #fffaef; color: #936322; font-size: 12px; line-height: 1.6; }
+.operation-error { margin-top: 14px; padding: 13px 16px; border: 1px solid #f4d4cf; border-radius: 12px; background: #fff1ef; color: #b63c30; line-height: 1.6; }
+.operation-form-footer { position: sticky; bottom: -20px; z-index: 3; display: flex; justify-content: flex-end; gap: 12px; margin: 18px -24px -20px; padding: 14px 24px; border-top: 1px solid #dfe8e2; background: #ffffffed; backdrop-filter: blur(8px); }
+.operation-form-footer > button { min-width: 170px; }
+@media (max-width: 760px) {
+  .operation-dialog { width: calc(100% - 20px); max-height: 95dvh; border-radius: 18px; }
+  .operation-dialog-header { padding: 16px; gap: 12px; }
+  .operation-dialog-header h2 { font-size: 16px; }
+  .operation-dialog-body { padding: 14px; }
+  .operation-dialog-body form > fieldset,.operation-dialog-body form > fieldset > fieldset:not(.hidden) { grid-template-columns: minmax(0,1fr); gap: 12px; }
+  .operation-dialog-body :is(.operation-product-group,.operation-crews) { padding: 15px; }
+  .operation-product-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .operation-form-footer { bottom: -14px; margin: 16px -14px -14px; padding: 12px 14px; }
 }
-.operation-dialog-header p {
-  font-size: 12px;
-  color: #82928a;
-  margin-top: 5px;
-}
-.operation-dialog-body {
-  padding: 24px;
-  font-size: 13px;
-}
-.operation-date {
-  max-width: 280px;
-  margin-bottom: 20px;
-}
-.operation-crews,
-.operation-payment-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-.operation-product-group {
-  margin-top: 24px;
-}
-.operation-product-group h3 {
-  font-weight: 700;
-  font-size: 14px;
-  margin-bottom: 10px;
-}
-.operation-product-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-}
-.operation-product-input {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 12px;
-  border: 1px solid #dfe8e2;
-  border-radius: 12px;
-}
-.operation-product-input > span {
-  flex: 1;
-  min-width: 0;
-}
-.operation-product-input strong,
-.operation-product-input span small {
-  display: block;
-}
-.operation-product-input span small {
-  color: #82928a;
-  margin-top: 3px;
-  font-size: 11px;
-}
-.operation-product-input input {
-  width: 76px;
-  min-width: 0;
-  padding: 8px;
-  border: 1px solid #dfe8e2;
-  border-radius: 8px;
-  text-align: center;
-  background: white;
-}
-.operation-product-input > small {
-  color: #82928a;
-  font-size: 10px;
-}
-.operation-totals {
-  margin-top: 22px;
-  padding: 16px;
-  border-radius: 12px;
-  background: #edf5ef;
-  display: grid;
-  gap: 10px;
-}
-.operation-totals > div {
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-}
-.operation-form-note {
-  color: #82928a;
-  font-size: 12px;
-  margin-top: 16px;
-  line-height: 1.6;
-}
-.operation-amount-note {
-  color: #a76930;
-  font-size: 12px;
-  margin-top: 12px;
-}
-.operation-error {
-  background: #fff0ef;
-  color: #b63c30;
-  padding: 12px;
-  border-radius: 10px;
-  margin-top: 16px;
-}
-.operation-form-footer {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 22px;
-  border-top: 1px solid #e5ece8;
-  padding-top: 18px;
-}
-@media (max-width: 600px) {
-  .operation-dialog-header,
-  .operation-dialog-body {
-    padding: 16px;
-  }
-  .operation-dialog-header h2 {
-    font-size: 15px;
-  }
-  .operation-crews,
-  .operation-payment-grid,
-  .operation-product-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .operation-totals > div {
-    flex-wrap: wrap;
-  }
+@media (max-width: 480px) {
+  .operation-crews { grid-template-columns: minmax(0,1fr); }
+  .operation-product-grid { grid-template-columns: minmax(0,1fr); }
+  .operation-payment-grid { gap: 12px; }
+  .operation-dialog :is(input,select,textarea) { font-size: 16px; }
+  .operation-dialog-body .operation-totals { padding: 10px; gap: 8px; }
+  .operation-totals > div { padding: 10px; }
+  .operation-totals strong { font-size: 16px; }
+  .operation-form-footer > button { width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
   .monitor-card {

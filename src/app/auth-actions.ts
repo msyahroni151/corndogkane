@@ -59,9 +59,10 @@ export async function login(_: FormState, form: FormData): Promise<FormState> {
   });
   const valid = await verifyPassword(password, user?.passwordHash || "");
   if (!valid || !user?.active || !user.role?.active || user.employee?.active === false) {
-    // No email, password, session token, or biometric data in the audit trail.
+    // Record only the attempted account identity; never passwords, tokens or biometrics.
     await getPrisma().securityEvent.create({
-      data: { action: "LOGIN_FAILED", outcome: "DENIED", ipHash },
+      data: { userId: user?.id, action: "LOGIN_FAILED", outcome: "DENIED", ipHash,
+        metadata: { attemptedEmail: email, attemptedName: user?.name || null } },
     });
     return { error: "Email atau password tidak sesuai." };
   }
