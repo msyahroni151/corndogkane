@@ -1,3 +1,4 @@
+import type { posProductTotals } from "@/lib/pos-product-totals";
 export const operationalProducts = [
   { key: "mozarella", label: "Mozarella", group: "Isian", price: 10000 },
   { key: "mix", label: "Mix", group: "Isian", price: 10000 },
@@ -36,6 +37,7 @@ export type OperationalEntry = {
   shopeefood: number;
 };
 export type OperationalLoad = {
+  liveProductTotals?: ReturnType<typeof posProductTotals>;
   dailyStatus?: { closed: boolean; notes: string; version: string } | null;
   liveSales?: {
     totalGross: number;

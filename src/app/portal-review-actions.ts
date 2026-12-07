@@ -1,16 +1,18 @@
 "use server";
 import { isWorkingSchedule } from "@/lib/schedules";
 import { revalidatePath } from "next/cache";
-import { requireAccess } from "@/lib/auth";
+import { canReviewAttendance } from "@/lib/attendance-review-authority";
+import { requireUser, requireAccess } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
 import { portalMinutes } from "@/lib/employee-portal";
 import { refreshScheduleViews } from "@/lib/schedule-revalidation";
 import type { FormState } from "@/lib/form-state";
 export async function reviewPortalRequest(_: FormState, f: FormData): Promise<FormState> {
-  await requireAccess("portal-review", "approve");
-  const user = await requireAccess("portal-review"),
-    id = String(f.get("id") || ""),
-    type = String(f.get("type") || ""),
+  const type = String(f.get("type") || "");
+  const user = type === "ATTENDANCE" ? await requireUser() : await requireAccess("portal-review", "approve");
+  if (type === "ATTENDANCE" && !canReviewAttendance(user))
+    return { error: "Anda tidak memiliki izin memberi keputusan absensi." };
+  const id = String(f.get("id") || ""),
     decision = String(f.get("decision") || ""),
     notes = String(f.get("notes") || "").trim();
   if (

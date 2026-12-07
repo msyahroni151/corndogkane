@@ -1,3 +1,4 @@
+import { posProductTotals } from "@/lib/pos-product-totals";
 import { hasAction } from "@/lib/permission-actions";
 import { sameOrigin } from "@/lib/request-origin";
 import { boundedJsonText, RequestBodyError } from "@/lib/request-body";
@@ -88,7 +89,9 @@ export async function GET(request: Request) {
   const dailyStatus = await db.outletDailyStatus.findUnique({
     where: { outletId_date: { outletId, date } },
   });
+  const productGroups = entry ? await db.saleLine.groupBy({ by: ["productName", "customization"], where: { sale: { operationId: entry.id } }, _sum: { quantity: true } }) : [];
   return json({
+    liveProductTotals: posProductTotals(productGroups.map(line => ({ productName: line.productName, quantity: line._sum.quantity || 0, customization: line.customization }))),
     dailyStatus: dailyStatus
       ? {
           closed: dailyStatus.closed,

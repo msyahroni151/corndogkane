@@ -1,3 +1,4 @@
+import { canReviewAttendance } from "@/lib/attendance-review-authority";
 import SearchForm from "next/form";
 import { LocalInput } from "@/components/local-input";
 import { AttendanceDateGate } from "@/components/attendance-date-gate";
@@ -19,7 +20,6 @@ import { ScheduleForm } from "@/components/schedule-form";
 import { AttendanceEditOptions, AttendanceForm } from "@/components/attendance-form";
 import { AttendanceExport } from "@/components/attendance-export";
 import { AttendanceProofDetail } from "@/components/attendance-proof-detail";
-import { hasAction } from "@/lib/permission-actions";
 import "@/components/attendance-table.css";
 import { UiIcon, type IconName } from "@/components/ui-icon";
 import type { Prisma } from "@/generated/prisma/client";
@@ -555,7 +555,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                         ) : (
                           "—"
                         )}
-                        <AttendanceProofDetail name={row.employeeName} date={displayDate(row.date)} proofs={row.portalCaptures} canReview={hasAction(user, "portal-review", "approve")} />
+                        <AttendanceProofDetail name={row.employeeName} date={displayDate(row.date)} proofs={row.portalCaptures} canReview={canReviewAttendance(user)} />
                         </div>
                       </td>
                     </tr>

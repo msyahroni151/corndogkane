@@ -2,7 +2,7 @@
 import { useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
-export function PosHistoryDate({ date, draft, live, kind = "orders" }: { date: string; draft: boolean; live: boolean; kind?: "orders" | "expenses" }) {
+export function PosHistoryDate({ date, draft, details = false, live, kind = "orders" }: { date: string; draft: boolean; details?: boolean; live: boolean; kind?: "orders" | "expenses" }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   useEffect(() => {
@@ -21,6 +21,7 @@ export function PosHistoryDate({ date, draft, live, kind = "orders" }: { date: s
     if (!value) return;
     const query = new URLSearchParams({ date: value });
     if (draft) query.set("status", "draft");
+    else if (details) query.set("status", "details");
     startTransition(() => router.push((kind === "expenses" ? "/pos/pengeluaran?" : "/pos/riwayat?") + query, { scroll: false }));
   }} /><span className="text-xs font-normal text-slate-500" role="status">{pending ? kind === "expenses" ? "Memuat pengeluaran…" : "Memuat pesanan…" : live ? "Otomatis mengikuti hari ini" : "Riwayat pada tanggal pilihan"}</span></label>;
 }

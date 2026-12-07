@@ -6,6 +6,8 @@ import { getPrisma } from "@/lib/db";
 import { todayWib, parseCivilDate } from "@/lib/placements";
 import { rupiah } from "@/lib/money";
 import { PosOpenTransactions } from "@/components/pos-open-transactions";
+import { PosProductSummary } from "@/components/pos-product-summary";
+import { posProductTotals } from "@/lib/pos-product-totals";
 import { PosHistorySummary } from "@/components/pos-history-summary";
 import { PosHistoryHeader } from "@/components/pos-history-header";
 import { loadPosCatalog } from "@/lib/pos-catalog";
@@ -18,6 +20,7 @@ export default async function OrderHistoryPage({ searchParams }: { searchParams:
   const user = await requireAccess("pos");
   const query = await searchParams;
   const draft = query.status === "draft";
+  const details = query.status === "details";
   let date = todayWib(), invalidDate = false;
   if (query.date) {
     try { parseCivilDate(query.date); date = query.date; } catch { invalidDate = true; }
@@ -51,25 +54,28 @@ export default async function OrderHistoryPage({ searchParams }: { searchParams:
   const openingCash = outletCount * 100000;
   const pages = Math.max(1, Math.ceil(count / 20));
   const page = Math.min(pages, Math.max(1, Number.isSafeInteger(Number(query.page)) ? Number(query.page) : 1));
-  const sales = draft ? [] : await db.saleTransaction.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 20, skip: (page - 1) * 20, select: {
+  const productGroups = details ? await db.saleLine.groupBy({ by: ["productName", "customization"], where: { sale: where }, _sum: { quantity: true } }) : [];
+  const productTotals = posProductTotals(productGroups.map(line => ({ productName: line.productName, quantity: line._sum.quantity || 0, customization: line.customization })));
+  const sales = draft || details ? [] : await db.saleTransaction.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 20, skip: (page - 1) * 20, select: {
     id: true, createdAt: true, cashierName: true, crewName: true, method: true, total: true, received: true,
     outlet: { select: { name: true } }, lines: { select: { id: true, productName: true, quantity: true, unitPrice: true, total: true, customization: true }, orderBy: { id: "asc" } },
   } });
-  const href = (isDraft: boolean, n = 1) => {
+  const href = (view: "completed" | "details" | "draft", n = 1) => {
     const params = new URLSearchParams();
     if (query.date && !invalidDate) params.set("date", date);
-    if (isDraft) params.set("status", "draft");
+    if (view !== "completed") params.set("status", view);
     if (n > 1) params.set("page", String(n));
     return "/pos/riwayat" + (params.size ? "?" + params : "");
   };
   return <div className="space-y-5">
-    <PosHistoryHeader date={date} draft={draft} live={!query.date || invalidDate} userName={user.name} outletName={outlet.name} />
+    <PosHistoryHeader date={date} draft={draft} details={details} live={!query.date || invalidDate} userName={user.name} outletName={outlet.name} />
     {invalidDate && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">Tanggal tidak valid. Menampilkan pesanan hari ini.</p>}
-    <nav aria-label="Status pesanan" className="flex gap-2 border-b border-slate-200">
-      <Link href={href(false)} aria-current={!draft ? "page" : undefined} className={`px-4 py-3 text-sm font-semibold ${!draft ? "border-b-2 border-emerald-700 text-emerald-800" : "text-slate-500"}`}>Transaksi Selesai <span className="ml-1 rounded bg-emerald-50 px-2 py-0.5 text-xs">{count}</span></Link>
-      <Link href={href(true)} aria-current={draft ? "page" : undefined} className={`px-4 py-3 text-sm font-semibold ${draft ? "border-b-2 border-emerald-700 text-emerald-800" : "text-slate-500"}`}>Draft</Link>
+    <nav aria-label="Status pesanan" className="flex gap-1 overflow-x-auto border-b border-slate-200">
+      <Link href={href("completed")} aria-current={!draft && !details ? "page" : undefined} className={`shrink-0 whitespace-nowrap px-3 py-3 text-sm font-semibold ${!draft && !details ? "border-b-2 border-emerald-700 text-emerald-800" : "text-slate-500"}`}>Transaksi Selesai <span className="ml-1 rounded bg-emerald-50 px-2 py-0.5 text-xs">{count}</span></Link>
+      <Link href={href("details")} aria-current={details ? "page" : undefined} className={`shrink-0 whitespace-nowrap px-3 py-3 text-sm font-semibold ${details ? "border-b-2 border-emerald-700 text-emerald-800" : "text-slate-500"}`}>Rincian Transaksi</Link>
+      <Link href={href("draft")} aria-current={draft ? "page" : undefined} className={`shrink-0 whitespace-nowrap px-3 py-3 text-sm font-semibold ${draft ? "border-b-2 border-emerald-700 text-emerald-800" : "text-slate-500"}`}>Draft</Link>
     </nav>
-    {draft ? <PosOpenTransactions userId={user.id} date={date} outletId={outlet.id} canResume={hasAction(user, "pos", "create")} catalog={await loadPosCatalog(db)} /> : <>
+    {draft ? <PosOpenTransactions userId={user.id} date={date} outletId={outlet.id} canResume={hasAction(user, "pos", "create")} catalog={await loadPosCatalog(db)} /> : details ? <><p className="text-xs text-slate-500">{outlet.name} · {count} pesanan · {user.permissions.includes("monitoring-outlet") ? "Seluruh kasir di outlet ini" : "Transaksi Anda"}</p><PosProductSummary totals={productTotals} /></> : <>
       <PosHistorySummary key={date} totals={{ gross, cash: channelTotal("TUNAI"), qris: channelTotal("QRIS"), shopee: channelTotal("Shopee Food"), grab: channelTotal("Grab Food"), gofood: channelTotal("GoFood"), expenses: expenseTotal, opening: openingCash, outlets: outletCount }} />
       <p className="text-xs text-slate-500">{outlet.name} · {count} pesanan · {user.permissions.includes("monitoring-outlet") ? "Seluruh kasir di outlet ini" : "Transaksi Anda"} · Total dari seluruh halaman pada tanggal pilihan.</p>
       <section aria-label="Daftar transaksi selesai" className="panel overflow-hidden">
@@ -85,7 +91,7 @@ export default async function OrderHistoryPage({ searchParams }: { searchParams:
         </table></div>
         {!sales.length && <div className="grid justify-items-center gap-3 px-5 py-12 text-center text-slate-500"><UiIcon name="receipt" size={30} /><p>Belum ada transaksi selesai di {outlet.name} pada tanggal ini.</p><Link href="/pos" className="button-secondary mt-2">Buka POS Kasir</Link></div>}
       </section>
-      {pages > 1 && <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500"><span>Halaman {page} dari {pages} · {count} pesanan</span><div className="flex gap-2">{page > 1 && <Link className="button-secondary" href={href(false, page - 1)}>Sebelumnya</Link>}{page < pages && <Link className="button-secondary" href={href(false, page + 1)}>Berikutnya</Link>}</div></div>}
+      {pages > 1 && <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500"><span>Halaman {page} dari {pages} · {count} pesanan</span><div className="flex gap-2">{page > 1 && <Link className="button-secondary" href={href("completed", page - 1)}>Sebelumnya</Link>}{page < pages && <Link className="button-secondary" href={href("completed", page + 1)}>Berikutnya</Link>}</div></div>}
     </>}
   </div>;
 }

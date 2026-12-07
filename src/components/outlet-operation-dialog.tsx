@@ -1,5 +1,6 @@
 "use client";
 import { OutletDailyStatusForm } from "@/components/outlet-daily-status-form";
+import { PosProductSummary } from "@/components/pos-product-summary";
 import { outletBonus, outletBonusRate } from "@/lib/outlet-bonus";
 
 import { useEffect, useRef, useState } from "react";
@@ -488,6 +489,7 @@ function OperationFields({
             </small>
           </label>
         )}
+        {salesMode === "POS" && loaded.liveProductTotals && <div className="mb-5" style={{ gridColumn: "1 / -1" }}><PosProductSummary totals={loaded.liveProductTotals} compact /></div>}
         <fieldset disabled={salesMode === "POS"} className={salesMode === "POS" ? "hidden" : ""}>
           {["Isian", "Balutan", "Topping"].map((group) => (
             <section className="operation-product-group" key={group}>
