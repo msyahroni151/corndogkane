@@ -266,6 +266,7 @@ export function PayrollForm({
                     </div>
                   ))}
                 </dl>
+                {preview.lateDays.some(day => day.hrReference) && <section className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 space-y-3"><h3 className="font-semibold text-emerald-900">Catatan HR · Alasan telat</h3>{preview.lateDays.filter(day => day.hrReference).map(day => <div key={day.scheduleId} className="text-sm"><p className="font-semibold">{day.date} · {day.outlet}</p><p className="mt-1 whitespace-pre-wrap break-words text-slate-600">{day.hrReference}</p></div>)}</section>}
                 <div className="flex flex-wrap gap-2">
                   {preview.loanEligible && (
                     <button

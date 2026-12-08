@@ -1,3 +1,4 @@
+import { captureStatus } from "@/lib/lateness-review";
 import "@/components/employee-portal.css";
 import { PortalEstimateCard, PortalPayOverview } from "@/components/portal-pay-overview";
 import { loadPortalPayEstimate } from "@/lib/portal-pay-estimate";
@@ -262,7 +263,7 @@ export default async function Page({
           latitude: true,
           longitude: true,
           locationAccuracy: true,
-          submissionNotes: true,
+          submissionNotes: true, reviewPurpose: true, lateEvidenceName: true,
           employee: { select: { fullName: true } },
           schedule: { select: { date: true, outletName: true, location: true } },
         },
@@ -271,7 +272,7 @@ export default async function Page({
       }),
       db.portalCapture.findMany({
         where: { method: "PHOTO" },
-        select: { id: true, kind: true, status: true, capturedAt: true, latitude: true, longitude: true, locationAccuracy: true,
+        select: { id: true, kind: true, status: true, reviewPurpose: true, lateEvidenceName: true, capturedAt: true, latitude: true, longitude: true, locationAccuracy: true,
           employee: { select: { fullName: true } }, schedule: { select: { outletName: true, location: true } } },
         orderBy: { capturedAt: "desc" }, take: 50,
       }),
@@ -376,7 +377,8 @@ export default async function Page({
                 </div>
                 {c.submissionNotes && <p className="whitespace-pre-wrap break-words text-sm">Catatan crew: {c.submissionNotes}</p>}
                 <AttendanceGps latitude={c.latitude} longitude={c.longitude} accuracy={c.locationAccuracy} />
-                <PortalReview type="ATTENDANCE" id={c.id} />
+                {c.lateEvidenceName && <a href={`/api/portal/late-evidence/${c.id}`} className="text-sm text-emerald-700 underline">Lampiran bukti telat</a>}
+                <PortalReview type="ATTENDANCE" id={c.id} lateness={c.reviewPurpose === "LATENESS"} />
               </article>
             ))}
           </div>
@@ -386,7 +388,7 @@ export default async function Page({
           <Table heads={["Karyawan", "Lokasi kerja", "Waktu WIB", "Jenis", "Status", "Bukti", "Koordinat GPS"]} empty="Belum ada absensi foto."
             rows={photoCaptures.map(c => [c.employee.fullName, c.schedule.outletName || c.schedule.location || "Gudang",
               c.capturedAt.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }), c.kind === "IN" ? "Masuk" : "Pulang",
-              c.status === "APPROVED" ? "Disetujui" : c.status === "REJECTED" ? "Tidak disetujui" : "Menunggu persetujuan",
+              captureStatus(c),
               <PhotoLink key={c.id} type="cart" id={c.id} label="Lihat foto & GPS" />,
               <AttendanceGps key={c.id + "gps"} latitude={c.latitude} longitude={c.longitude} accuracy={c.locationAccuracy} />])} />
           <p className="text-xs text-slate-500">50 bukti terbaru. Keputusan HR dapat diperiksa melalui Detail pada menu Absensi.</p>
@@ -529,6 +531,7 @@ export default async function Page({
         longitude: true,
         locationAccuracy: true,
         status: true,
+        reviewPurpose: true, lateEvidenceName: true,
         decisionNotes: true,
       },
       orderBy: { capturedAt: "desc" },
@@ -647,8 +650,8 @@ export default async function Page({
       {monthFilter}
       <Table heads={["Waktu WIB", "Jenis", "Status", "Bukti", "Koordinat GPS", "Catatan petugas"]} empty="Belum ada bukti absensi pada periode ini."
         rows={captures.map(c => [c.capturedAt.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }), c.kind === "IN" ? "Masuk" : "Pulang",
-          c.method === "PHOTO" && c.status === "APPROVED" ? "Tercatat otomatis" : <Badge key={c.id} status={c.status} />,
-          <PhotoLink key={c.id} type="cart" id={c.id} label="Lihat bukti" />, <AttendanceGps key={c.id + "gps"} latitude={c.latitude} longitude={c.longitude} accuracy={c.locationAccuracy} />, c.decisionNotes || "-"])} />
+          captureStatus(c),
+          <PhotoLink key={c.id} type="cart" id={c.id} label="Lihat bukti" />, <AttendanceGps key={c.id + "gps"} latitude={c.latitude} longitude={c.longitude} accuracy={c.locationAccuracy} />, <div key={c.id + "decision"} className="whitespace-pre-wrap break-words">{c.decisionNotes || "-"}{c.lateEvidenceName && <a className="mt-2 block text-emerald-700 underline" href={`/api/portal/late-evidence/${c.id}`}>Lampiran bukti telat</a>}</div>])} />
     </div>;
   }
   return (
@@ -905,13 +908,13 @@ export default async function Page({
             rows={captures.map((c) => [
               c.capturedAt.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }),
               c.kind === "IN" ? "Masuk" : "Pulang",
-              <Badge key="status" status={c.status} />,
+              captureStatus(c),
               <div key="photos" className="flex gap-3">
                 {c.method !== "PHOTO" && <PhotoLink type="selfie" id={c.id} label="Wajah" />}
                 <PhotoLink type="cart" id={c.id} label={c.method === "PHOTO" ? "Foto & GPS" : "Area kerja"} />
               </div>,
               <AttendanceGps key="gps" latitude={c.latitude} longitude={c.longitude} accuracy={c.locationAccuracy} />,
-              c.decisionNotes || "-",
+              <div key={c.id + "decision"} className="whitespace-pre-wrap break-words">{c.decisionNotes || "-"}{c.lateEvidenceName && <a className="mt-2 block text-emerald-700 underline" href={`/api/portal/late-evidence/${c.id}`}>Lampiran bukti telat</a>}</div>,
             ])}
           />
         </>

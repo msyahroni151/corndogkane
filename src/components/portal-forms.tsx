@@ -119,10 +119,12 @@ export function PortalReview({
   id,
   type,
   version,
+  lateness = false,
 }: {
   id: string;
   type: string;
   version?: string;
+  lateness?: boolean;
 }) {
   return (
     <PortalForm action={reviewPortalRequest} button="Simpan Keputusan">
@@ -130,13 +132,13 @@ export function PortalReview({
       <input type="hidden" name="type" value={type} />
       <input type="hidden" name="version" value={version || ""} />
       <label className="field">
-        Keputusan
+        {lateness ? "Keputusan alasan telat" : "Keputusan"}
         <select name="decision" required defaultValue="">
           <option value="" disabled>
             Pilih keputusan...
           </option>
-          <option value="APPROVED">Disetujui</option>
-          <option value="REJECTED">Tidak disetujui</option>
+          <option value="APPROVED">{lateness ? "Disetujui · Denda dibebaskan" : "Disetujui"}</option>
+          <option value="REJECTED">{lateness ? "Tidak disetujui · Denda berlaku" : "Tidak disetujui"}</option>
         </select>
       </label>
       <label className="field">

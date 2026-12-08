@@ -134,7 +134,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
     valid
       ? db.schedule.findMany({
           where,
-          include: { attendance: true, placement: { select: { areaId: true } }, portalCaptures: { select: { id: true, kind: true, method: true, status: true, capturedAt: true, latitude: true, longitude: true, locationAccuracy: true, submissionNotes: true, decisionNotes: true, reviewedAt: true }, orderBy: { capturedAt: "asc" } } },
+          include: { attendance: true, placement: { select: { areaId: true } }, portalCaptures: { select: { id: true, kind: true, method: true, status: true, capturedAt: true, latitude: true, longitude: true, locationAccuracy: true, submissionNotes: true, reviewPurpose: true, lateEvidenceName: true, decisionNotes: true, reviewedAt: true }, orderBy: { capturedAt: "asc" } } },
           orderBy: [{ date: "asc" }, { areaName: "asc" }, { employeeName: "asc" }],
           take: 500,
         })

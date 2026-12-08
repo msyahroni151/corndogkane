@@ -1,7 +1,9 @@
+import { latenessReference, type LatenessReview } from "@/lib/lateness-review";
 import { trainingRate } from "@/lib/training";
 import { attendanceSummary } from "@/lib/attendance";
 import { isWarehouse } from "@/lib/schedules";
 export type PayrollDay = {
+  portalCaptures?: LatenessReview[];
   trainingMode?: string | null;
   id: string;
   employeeId: string;
@@ -25,6 +27,7 @@ export type PayrollDay = {
   } | null;
 };
 export type PayLine = {
+  latenessReference?: string;
   trainingMode?: string;
   date: string;
   outlet: string;
@@ -84,6 +87,7 @@ export function payrollLines(
     }
     return {
       ...(day.trainingMode ? { trainingMode: day.trainingMode } : {}),
+      ...(latenessReference(day.portalCaptures) ? { latenessReference: latenessReference(day.portalCaptures) } : {}),
       date,
       outletId: day.outletId ?? null,
       outlet: day.outletName || day.location || "—",

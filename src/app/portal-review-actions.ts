@@ -110,6 +110,28 @@ export async function reviewPortalRequest(_: FormState, f: FormData): Promise<Fo
           const capture = await tx.portalCapture.findUniqueOrThrow({ where: { id } });
           if (capture.status !== "PENDING") throw Error("Absensi sudah diproses.");
           await tx.$executeRaw`SELECT id FROM schedules WHERE id=${capture.scheduleId} FOR UPDATE`;
+          const snapshot = await tx.schedule.findUniqueOrThrow({ where: { id: capture.scheduleId }, include: { attendance: true } });
+          const entered = portalMinutes(capture.capturedAt, snapshot.date);
+          const latePhoto = capture.method === "PHOTO" && capture.kind === "IN" && snapshot.startMinutes !== null && entered.minutes + (entered.next ? 1440 : 0) > snapshot.startMinutes;
+          if (capture.reviewPurpose === "LATENESS" || (capture.reviewPurpose === "ATTENDANCE" && latePhoto)) {
+            if (snapshot.employeeId !== capture.employeeId || !isWorkingSchedule(snapshot.status) || snapshot.updatedAt.toISOString() !== capture.scheduleVersion)
+              throw Error("Jadwal sudah berubah. Periksa koreksi absensi terlebih dahulu.");
+            if (await tx.payroll.findFirst({ where: { employeeId: snapshot.employeeId, status: "PAID", startDate: { lte: snapshot.date }, endDate: { gte: snapshot.date } } })) throw Error("Periode sudah termasuk payroll dibayar.");
+            if (snapshot.attendance && (!["HADIR", "SETENGAH_HARI"].includes(snapshot.attendance.status) || snapshot.attendance.checkInMinutes !== entered.minutes || snapshot.attendance.checkInNextDay !== entered.next))
+              throw Error("Jam masuk sudah dikoreksi. Periksa absensi sebelum memberi keputusan.");
+            const waiver = `Alasan telat disetujui HR [${capture.id}]${notes ? ": " + notes : ""}`.slice(0,500);
+            if (snapshot.attendance) await tx.attendance.update({ where: { scheduleId: snapshot.id }, data: {
+              ...(decision === "APPROVED" ? { lateFineWaiver: waiver } : {}), updatedById: user.id,
+            } });
+            else {
+              const recorded = await tx.attendance.create({ data: { scheduleId: snapshot.id, status: "HADIR", checkInMinutes: entered.minutes, checkInNextDay: entered.next, updatedById: user.id, ...(decision === "APPROVED" ? { lateFineWaiver: waiver } : {}) } });
+              // A legacy checkout submitted before this rollout still belongs to the recorded check-in,
+              // even when the lateness explanation is rejected.
+              await tx.portalCapture.updateMany({ where: { scheduleId: snapshot.id, employeeId: capture.employeeId, kind: "OUT", method: "PHOTO", status: "PENDING", attendanceVersion: "", scheduleVersion: capture.scheduleVersion, capturedAt: { gt: capture.capturedAt } }, data: { attendanceVersion: recorded.updatedAt.toISOString() } });
+            }
+            await tx.portalCapture.update({ where: { id }, data: { ...data, reviewPurpose: "LATENESS" } });
+            return;
+          }
           if (decision === "APPROVED") {
             const s = await tx.schedule.findUniqueOrThrow({
               where: { id: capture.scheduleId },
@@ -187,6 +209,7 @@ export async function reviewPortalRequest(_: FormState, f: FormData): Promise<Fo
     );
     revalidatePath("/portal-karyawan", "layout");
     revalidatePath("/absensi");
+    revalidatePath("/payroll");
     revalidatePath("/jadwal");
     refreshScheduleViews();
     return { success: "Keputusan tersimpan." };

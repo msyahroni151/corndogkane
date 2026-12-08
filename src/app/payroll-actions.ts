@@ -1,4 +1,5 @@
 "use server";
+import { latenessReference, latenessReviewsSelect } from "@/lib/lateness-review";
 import { isCurrentLedgerEntry } from "@/lib/bonus-period";
 import { allocateBusinessId } from "@/lib/business-id";
 import { createHash } from "node:crypto";
@@ -65,6 +66,7 @@ export type PayrollFormState = FormState & {
       minutes: number;
       fine: number;
       waiver: string;
+      hrReference?: string;
       notes: string;
       paid: boolean;
     }[];
@@ -85,14 +87,14 @@ async function sources(
   const [days, ledger, paid, fines, settlements] = await Promise.all([
     tx.schedule.findMany({
       where: { date: { gte: startDate, lte: endDate } },
-      include: { attendance: true },
+      include: { attendance: true, portalCaptures: latenessReviewsSelect },
       orderBy: [{ date: "asc" }, { id: "asc" }],
     }),
     tx.moneyEntry.findMany({ where: { employeeId, status: "APPROVED" }, orderBy: { id: "asc" } }),
     tx.payroll.findMany({ where: { employeeId, status: "PAID" }, orderBy: { id: "asc" } }),
     tx.schedule.findMany({
       where: { employeeId, date: { lte: endDate } },
-      include: { attendance: true },
+      include: { attendance: true, portalCaptures: latenessReviewsSelect },
       orderBy: { id: "asc" },
     }),
     tx.settlementReview.findMany({
@@ -337,6 +339,7 @@ export async function createPayroll(
                   minutes: summary.lateMinutes,
                   fine: summary.lateFine,
                   waiver: attendance.lateFineWaiver ?? "",
+                  hrReference: latenessReference(day.portalCaptures),
                   notes: hasAction(user, "absensi", "edit") ? (attendance.notes ?? "") : "",
                   paid: source.paid.some(
                     (row) => row.startDate <= day.date && day.date <= row.endDate,

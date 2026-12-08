@@ -1,3 +1,4 @@
+import { prepareLateEvidence } from "@/lib/late-evidence";
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth";
 import { hasAction } from "@/lib/permission-actions";
@@ -16,10 +17,11 @@ export async function POST(req: Request) {
   if (!user || !user.permissions.includes("portal-karyawan")) return NextResponse.json({ error: "Masuk kembali dengan akun karyawan." }, { status: 401 });
   if (!hasAction(user, "portal-karyawan", "create") || !sameOrigin(req)) return NextResponse.json({ error: "Permintaan absensi tidak diizinkan." }, { status: 403 });
   try {
-    const body = JSON.parse(await boundedJsonText(req, 350000));
+    const body = JSON.parse(await boundedJsonText(req, 3200000));
     if (!body || !["IN", "OUT"].includes(body.kind) || typeof body.scheduleId !== "string" || typeof body.requestKey !== "string" || !/^[a-f0-9-]{36}$/i.test(body.requestKey)) throw new PortalInputError("Pilih jadwal dan jenis absensi yang valid.");
     const gps = attendanceLocation(body.location), db = getPrisma();
     if (body.notes != null && (typeof body.notes !== "string" || body.notes.trim().length > 1000)) throw new PortalInputError("Catatan maksimal 1000 karakter.");
+    const evidence = body.kind === "IN" ? await prepareLateEvidence(body.lateEvidence) : {};
     const submissionNotes = typeof body.notes === "string" ? body.notes.trim() || null : null;
     const result = await db.$transaction(async tx => {
       const account = await tx.user.findUnique({ where: { id: user.id }, select: { employeeId: true } });
@@ -46,12 +48,20 @@ export async function POST(req: Request) {
       const inTime = s.attendance?.checkInMinutes != null ? { minutes: s.attendance.checkInMinutes, next: s.attendance.checkInNextDay } : pendingIn ? portalMinutes(pendingIn.capturedAt, s.date) : null;
       if (body.kind === "OUT" && inTime && time.minutes + (time.next ? 1440 : 0) <= inTime.minutes + (inTime.next ? 1440 : 0)) throw new PortalInputError("Jam pulang harus setelah jam masuk.");
       const photo = await stampAttendancePhoto(body.photo, capturedAt, employee.employeeCode || employee.fullName, s.outletName || s.location || "Gudang", body.kind, gps);
+      const late = body.kind === "IN" && s.startMinutes !== null && time.minutes + (time.next ? 1440 : 0) > s.startMinutes;
       const capture = await tx.portalCapture.create({ data: {
         challengeId: "photo_" + body.requestKey, employeeId: employee.id, scheduleId: s.id, kind: body.kind,
         scheduleVersion: s.updatedAt.toISOString(), attendanceVersion: s.attendance?.updatedAt.toISOString() || "",
-        cartPhoto: photo, capturedAt, method: "PHOTO", ...gps, status: "PENDING", submissionNotes,
+        cartPhoto: photo, capturedAt, method: "PHOTO", ...gps, status: late ? "PENDING" : "APPROVED", reviewPurpose: late ? "LATENESS" : "RECORD", submissionNotes, ...evidence,
       } });
-      return { success: `Absen ${body.kind === "IN" ? "masuk" : "pulang"} berhasil dikirim. Menunggu persetujuan HR.`, captureId: capture.id };
+      if (body.kind === "IN") await tx.attendance.create({ data: { scheduleId: s.id, status: "HADIR", checkInMinutes: time.minutes, checkInNextDay: time.next, updatedById: user.id, notes: "Absen foto; bukti " + capture.id } });
+      else if (s.attendance) await tx.attendance.update({ where: { scheduleId: s.id }, data: { checkOutMinutes: time.minutes, checkOutNextDay: time.next, updatedById: user.id } });
+      else if (pendingIn) {
+        // Preserve an earlier pending check-in when an employee clocks out during the transition.
+        const entered = portalMinutes(pendingIn.capturedAt, s.date);
+        await tx.attendance.create({ data: { scheduleId: s.id, status: "HADIR", checkInMinutes: entered.minutes, checkInNextDay: entered.next, checkOutMinutes: time.minutes, checkOutNextDay: time.next, updatedById: user.id } });
+      }
+      return { success: `Absen ${body.kind === "IN" ? "masuk" : "pulang"} tercatat.${late ? " Alasan telat menunggu keputusan HR; kehadiran tetap dihitung." : ""}`, captureId: capture.id };
     }, { timeout: 20000 });
     refreshScheduleViews();
     return NextResponse.json(result);

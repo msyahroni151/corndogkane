@@ -18,6 +18,17 @@ export function PortalPhotoAttendance({ schedules }: { schedules: ScheduleOption
   const [scheduleId, setScheduleId] = useState(schedules.find(s => s.canIn || s.canOut)?.id || ""), [kind, setKind] = useState<"IN" | "OUT">("IN"), [busy, setBusy] = useState(false), [ready, setReady] = useState(false), [photo, setPhoto] = useState(""), [location, setLocation] = useState<Location | null>(null), [error, setError] = useState(""), [success, setSuccess] = useState(""), [proofId, setProofId] = useState(""), [back, setBack] = useState(false);
   const requestKey = useRef("");
   const [notes, setNotes] = useState("");
+  const [isOpen, setIsOpen] = useState(false);
+  const [evidence, setEvidence] = useState<{ name: string; data: string } | null>(null);
+  async function chooseEvidence(file?: File) {
+    setEvidence(null); setError("");
+    if (!file) return;
+    if (file.size > 2097152 || !["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(file.type)) { setError("Gunakan JPG, PNG, WebP, atau PDF maksimal 2 MB."); return; }
+    await run(async () => {
+      const data = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(Error("Lampiran belum dapat dibaca.")); reader.readAsDataURL(file); });
+      setEvidence({ name: file.name, data });
+    });
+  }
   const selectedId = schedules.some(s => s.id === scheduleId) ? scheduleId : schedules.find(s => s.canIn || s.canOut)?.id || "";
   const selected = schedules.find(s => s.id === selectedId);
   function stop() { cameraEpoch.current++; stream.current?.getTracks().forEach(t => t.stop()); stream.current = null; setReady(false); }
@@ -38,11 +49,11 @@ export function PortalPhotoAttendance({ schedules }: { schedules: ScheduleOption
   }
   function begin(value: "IN" | "OUT") {
     void run(async () => {
-      setKind(value); setNotes(""); setPhoto(""); setLocation(null); setSuccess(""); setProofId(""); setBack(false); requestKey.current = crypto.randomUUID();
-      dialog.current?.showModal(); await camera(false);
+      setKind(value); setNotes(""); setEvidence(null); setPhoto(""); setLocation(null); setSuccess(""); setProofId(""); setBack(false); requestKey.current = crypto.randomUUID();
+      dialog.current?.showModal(); setIsOpen(true); await camera(false);
     });
   }
-  function close() { if (busyRef.current) return; stop(); dialog.current?.close(); setError(""); setPhoto(""); }
+  function close() { if (busyRef.current) return; stop(); dialog.current?.close(); setIsOpen(false); setError(""); setPhoto(""); }
   function take() {
     void run(async () => {
       const gps = await locate(), v = video.current;
@@ -58,20 +69,20 @@ export function PortalPhotoAttendance({ schedules }: { schedules: ScheduleOption
   }
   function submit() {
     void run(async () => {
-      const response = await fetch("/api/portal/attendance/photo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scheduleId: selectedId, kind, requestKey: requestKey.current, photo, location, notes }) });
+      const response = await fetch("/api/portal/attendance/photo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scheduleId: selectedId, kind, requestKey: requestKey.current, photo, location, notes, lateEvidence: evidence }) });
       const result = await response.json();
       if (!response.ok) throw Error(result.error || "Absensi belum tersimpan.");
-      setSuccess(result.success); setProofId(result.captureId); stop(); dialog.current?.close(); setPhoto(""); router.refresh();
+      setSuccess(result.success); setProofId(result.captureId); stop(); dialog.current?.close(); setIsOpen(false); setPhoto(""); router.refresh();
     });
   }
   return <section className="panel space-y-5 p-5 sm:p-6">
-    <div className="flex items-start gap-3"><span aria-hidden="true" className="rounded-2xl bg-emerald-50 p-3 text-emerald-800">◷</span><div><h2 className="text-lg font-bold">Absensi foto</h2><p className="mt-1 text-sm leading-relaxed text-slate-500">Ambil foto diri di tempat bertugas. Waktu WIB dan lokasi GPS ditambahkan pada bukti, lalu dikirim untuk diperiksa HR. Jam masuk dan pulang tercatat di rekap setelah disetujui.</p></div></div>
+    <div className="flex items-start gap-3"><span aria-hidden="true" className="rounded-2xl bg-emerald-50 p-3 text-emerald-800">◷</span><div><h2 className="text-lg font-bold">Absensi foto</h2><p className="mt-1 text-sm leading-relaxed text-slate-500">Ambil foto diri di tempat bertugas. Waktu WIB dan lokasi GPS ditambahkan pada bukti. Jam masuk dan pulang langsung tercatat. Jika terlambat, HR memeriksa alasan telat untuk menentukan pembebasan denda.</p></div></div>
     <label className="field">Jadwal bertugas<select value={selectedId} onChange={e => setScheduleId(e.target.value)} disabled={busy}><option value="" disabled>Pilih jadwal...</option>{schedules.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
     {!schedules.length && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Belum ada jadwal yang dapat diabsen saat ini.</p>}
     <div className="grid gap-3 sm:grid-cols-2"><button className="button-primary" disabled={busy || !selected?.canIn} onClick={() => begin("IN")}>Absen masuk</button><button className="button-secondary" disabled={busy || !selected?.canOut} onClick={() => begin("OUT")}>Absen pulang</button></div>
     <p className="text-xs leading-relaxed text-slate-500">Izinkan kamera dan lokasi saat diminta. Tidak memerlukan pendaftaran atau pencocokan wajah.</p>
     {success && <div role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">{success}{proofId && <a className="mt-2 block font-semibold underline" href={`/api/portal/photo/cart/${proofId}`} target="_blank" rel="noreferrer">Lihat foto bukti</a>}</div>}
-    {error && !dialog.current?.open && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+    {error && !isOpen && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     <dialog ref={dialog} aria-labelledby="photo-attendance-title" onCancel={e => { e.preventDefault(); close(); }} className="fixed inset-0 m-auto max-h-[94dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-3xl bg-white p-0 shadow-2xl backdrop:bg-slate-950/60">
       <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-100 bg-white px-5 py-4"><div><p className="text-[10px] font-semibold uppercase tracking-widest text-emerald-700">Foto bukti kehadiran</p><h2 id="photo-attendance-title" className="mt-1 text-lg font-bold">Absen {kind === "IN" ? "masuk" : "pulang"}</h2></div><button className="button-secondary" disabled={busy} onClick={close}>Tutup</button></div>
       <div className="space-y-4 p-5"><p className="text-xs leading-relaxed text-slate-500">{selected?.label}</p>
@@ -82,6 +93,7 @@ export function PortalPhotoAttendance({ schedules }: { schedules: ScheduleOption
         {location && <p className="rounded-xl bg-emerald-50 p-3 text-xs leading-relaxed text-emerald-900">Lokasi GPS: {location.latitude.toFixed(6)}, {location.longitude.toFixed(6)} · Akurasi ±{Math.round(location.accuracy)} m</p>}
         <p className="text-xs leading-relaxed text-slate-500">Pastikan diri Anda dan tempat bertugas terlihat jelas. Jam absensi memakai waktu server saat foto dikirim.</p>
         {photo && <label className="field">Catatan (opsional)<textarea value={notes} onChange={e => setNotes(e.target.value)} disabled={busy} maxLength={1000} rows={3} placeholder="Contoh: alasan terlambat absen" /><span className="text-xs text-slate-500">Kosongkan jika tidak ada keterangan tambahan.</span></label>}
+        {photo && kind === "IN" && <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2"><label className="field">Bukti telat (opsional)<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" disabled={busy} onChange={e => void chooseEvidence(e.target.files?.[0])} /><span className="text-xs text-slate-500">JPG, PNG, WebP, atau PDF · Maksimal 2 MB. Absensi tetap dapat disimpan tanpa lampiran.</span></label>{evidence && <div className="flex items-center justify-between gap-3 text-xs"><span className="break-all">{evidence.name}</span><button type="button" disabled={busy} className="text-red-700 underline" onClick={() => setEvidence(null)}>Hapus lampiran</button></div>}</div>}
         {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
         {busy && <p role="status" className="text-sm text-emerald-800">{photo ? "Menyimpan absensi..." : "Menyiapkan kamera dan lokasi..."}</p>}
       </div>

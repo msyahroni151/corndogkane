@@ -903,6 +903,10 @@ model PortalCapture {
   status String @default("PENDING")
   reviewedById String?
   reviewedAt DateTime?
+  reviewPurpose String @default("ATTENDANCE") @db.VarChar(16)
+  lateEvidence Bytes?
+  lateEvidenceName String? @db.VarChar(150)
+  lateEvidenceMime String? @db.VarChar(64)
   decisionNotes String?
   @@index([employeeId, capturedAt])
   @@map("portal_captures")
