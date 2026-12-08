@@ -1,4 +1,5 @@
 "use client";
+import "./pos-payment-dialog.css";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { UiIcon } from "@/components/ui-icon";
@@ -94,6 +95,26 @@ export function PosCashier({
   const attempt = useRef<SaleInput | null>(null),
     posting = useRef(false),
     pendingKey = "ck:pos-checkout:" + userId;
+
+
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<string>("Semua");
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [menuOptions, setMenuOptions] = useState<{ productId: string; quantity: number; customization?: PosCustomization; editKey?: string } | null>(null);
+  const [quantities, setQuantities] = useState<Record<string, string>>({});
+  const [method, setMethod] = useState<PaymentMethod>("TUNAI");
+  const [outletId, setOutletId] = useState(initialOutletId || outlets[0]?.id || "");
+  const [now, setNow] = useState<Date | null>(null);
+  const [error, setError] = useState("");
+  const [cash, setCash] = useState("");
+  const [open, setOpen] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const [receiptKind, setReceiptKind] = useState<ReceiptKind>("CUSTOMER");
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [savedId, setSavedId] = useState<string | undefined>(draftId);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement | null>(null);
+  const outlet = outlets.find((item) => item.id === outletId);
   useEffect(() => {
     let disposed = false;
     async function recover() {
@@ -110,6 +131,7 @@ export function PosCashier({
         if (response.ok) {
           const result = await response.json();
           attempt.current = null;
+          setRetrying(false);
           try {
             localStorage.removeItem(pendingKey);
           } catch {}
@@ -138,6 +160,7 @@ export function PosCashier({
           );
         if (!body.items.every((i) => catalog.some((p) => p.id === i.productId))) {
           attempt.current = null;
+          setRetrying(false);
           try {
             localStorage.removeItem(pendingKey);
           } catch {}
@@ -148,6 +171,7 @@ export function PosCashier({
           return;
         }
         attempt.current = body;
+        setRetrying(true);
         setCart(body.items);
         setOutletId(body.outletId);
         setCrewId(body.crewId);
@@ -174,25 +198,6 @@ export function PosCashier({
       disposed = true;
     };
   }, [pendingKey]);
-
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<string>("Semua");
-  const [cart, setCart] = useState<CartItem[]>([]);
-  const [menuOptions, setMenuOptions] = useState<{ productId: string; quantity: number; customization?: PosCustomization; editKey?: string } | null>(null);
-  const [quantities, setQuantities] = useState<Record<string, string>>({});
-  const [method, setMethod] = useState<PaymentMethod>("TUNAI");
-  const [outletId, setOutletId] = useState(initialOutletId || outlets[0]?.id || "");
-  const [now, setNow] = useState<Date | null>(null);
-  const [error, setError] = useState("");
-  const [cash, setCash] = useState("");
-  const [open, setOpen] = useState(false);
-  const [print, setPrint] = useState(false);
-  const [receiptKind, setReceiptKind] = useState<ReceiptKind>("CUSTOMER");
-  const [receipt, setReceipt] = useState<Receipt | null>(null);
-  const [savedId, setSavedId] = useState<string | undefined>(draftId);
-  const dialog = useRef<HTMLDialogElement>(null);
-  const trigger = useRef<HTMLButtonElement | null>(null);
-  const outlet = outlets.find((item) => item.id === outletId);
   useEffect(() => {
     if (!outletId) return;
     selectPosOutlet(outletId).catch(() => setError("Pilihan outlet belum tersimpan. Pilih ulang outlet sebelum membuka Riwayat Pesanan."));
@@ -239,14 +244,14 @@ export function PosCashier({
   const total = cartTotal(cart, method, catalog);
   const received = Number(cash || 0);
   const validCash = Number.isSafeInteger(received) && received >= total && received <= 1000000000;
-  const canPay =
+  const canCheckout =
     !pending &&
     !recoveryError &&
     total > 0 &&
     cart.length > 0 &&
     !!outlet &&
-    !!crewId &&
-    (method !== "TUNAI" || validCash);
+    !!crewId;
+  const canPay = canCheckout && (method !== "TUNAI" || validCash);
   function add(productId: string) {
     const quantity = Number(quantities[productId] || "1");
     const existing = cart.filter(item => item.productId === productId).reduce((n, item) => n + item.quantity, 0);
@@ -319,7 +324,7 @@ export function PosCashier({
     setOpen(false);
     trigger.current?.focus();
   }
-  async function finish() {
+  async function finish(shouldPrint: boolean) {
     if (posting.current || !outlet || (!attempt.current && !canPay)) return;
     posting.current = true;
     setPending(true);
@@ -350,6 +355,7 @@ export function PosCashier({
         }
       }
       attempt.current = body;
+      setRetrying(true);
       const response = await fetch("/api/pos/sales", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -359,6 +365,7 @@ export function PosCashier({
       if (!response.ok) {
         if (response.status === 400) {
           attempt.current = null;
+          setRetrying(false);
           try {
             localStorage.removeItem(pendingKey);
           } catch {}
@@ -370,6 +377,7 @@ export function PosCashier({
       const saved = result.receipt,
         timestamp = new Date(saved.dateISO);
       attempt.current = null;
+      setRetrying(false);
       try {
         localStorage.removeItem(pendingKey);
       } catch {}
@@ -386,7 +394,7 @@ export function PosCashier({
       setReceipt({
         ...saved,
         kind: receiptKind,
-        print,
+        print: shouldPrint,
         date:
           new Intl.DateTimeFormat("id-ID", {
             timeZone: APP_TIME_ZONE,
@@ -395,7 +403,7 @@ export function PosCashier({
           }).format(timestamp) + " WIB",
       });
       try {
-        localStorage.setItem("ck:sales-updated", Date.now().toString());
+        localStorage.setItem("ck:sales-updated", saved.id);
       } catch {}
       setOpen(false);
       setCart([]);
@@ -664,12 +672,33 @@ export function PosCashier({
               </>
             )}
           </div>
-          <div className="pos-payment kane-payment">
+          <div className="pos-payment kane-payment pos-cart-checkout">
+            <div className="pos-checkout-total"><span>Total pesanan <small>{count} item</small></span><strong aria-label="Total keranjang">{rupiah(total)}</strong></div>
+            {error && !open && <p role="alert" className="mb-3 rounded-xl bg-amber-50 p-3 text-xs text-amber-800">{error}</p>}
+            <button type="button" disabled={!canCheckout} className="button-primary w-full" onClick={event => { trigger.current = event.currentTarget; setOpen(true); }}><UiIcon name="wallet" size={16} />Metode Pembayaran</button>
+            {canUseDrafts && <button type="button" className="mt-3 w-full text-xs font-medium text-emerald-700 disabled:text-slate-400" disabled={!cart.length || !outlet || pending || retrying} onClick={saveDraft}>Simpan draft pesanan</button>}
+          </div>
+        </section>
+      </div>
+      {open && (
+        <dialog
+          ref={dialog}
+          aria-labelledby="pos-payment-title"
+          onCancel={(event) => {
+            event.preventDefault();
+            close();
+          }}
+          className="pos-payment-dialog"
+        >
+          <header className="pos-checkout-header"><div><p className="pos-checkout-kicker">Selesaikan pesanan</p><h2 id="pos-payment-title">Metode Pembayaran</h2><p className="pos-checkout-caption">{outlet?.name} · {count} item</p></div><button type="button" disabled={pending || retrying} aria-label="Tutup pembayaran" className="button-secondary" onClick={close}>Tutup</button></header>
+          <div className="pos-checkout-body">
+            <div className="pos-checkout-amount"><span>Total pembayaran</span><strong>{rupiah(total)}</strong><p>Pilih metode pembayaran untuk melanjutkan.</p></div>
             <p className="mb-2 text-xs text-slate-500">Metode pembayaran</p>
-            <div className="pos-methods">
+            <div className="pos-methods" role="group" aria-label="Pilihan metode pembayaran">
               {paymentMethods.map((value) => (
                 <button
                   key={value}
+                  disabled={pending || retrying}
                   type="button"
                   aria-pressed={method === value}
                   className={method === value ? "selected" : ""}
@@ -688,7 +717,7 @@ export function PosCashier({
                 aria-label="Uang diterima"
                 inputMode="numeric"
                 maxLength={17}
-                disabled={method !== "TUNAI"}
+                disabled={method !== "TUNAI" || pending || retrying}
                 value={
                   method !== "TUNAI"
                     ? total.toLocaleString("id-ID")
@@ -707,6 +736,8 @@ export function PosCashier({
                 ? "Masukkan nominal uang pelanggan."
                 : "Nominal mengikuti total pembayaran non-tunai."}
             </p>
+
+            <details className="pos-checkout-order"><summary>Rincian pesanan · {count} item</summary><div>{cart.map(item => { const product = catalog.find(p => p.id === item.productId)!; return <div key={customizationKey(item)}><span>{item.quantity} × {product.name}{item.customization && <small className="pos-cart-options block">{customizationLabels(item.customization).join(" · ")}</small>}</span><strong>{rupiah(customizedPrice({name: product.name, price: productPrice(product, method)},item.customization,catalog.map(p => ({name:p.name,price:productPrice(p,method)})))*item.quantity)}</strong></div>; })}</div></details>
             <dl className="pos-totals">
               <div>
                 <dt>Subtotal</dt>
@@ -733,127 +764,11 @@ export function PosCashier({
                 {error}
               </p>
             )}
-            <div className="pos-payment-actions grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                disabled={!canPay}
-                className="button-primary !px-2 !text-xs"
-                onClick={(event) => {
-                  trigger.current = event.currentTarget;
-                  setPrint(true);
-                  setOpen(true);
-                }}
-              >
-                Simpan &amp; Print Struk
-              </button>
-              <button
-                type="button"
-                disabled={!canPay}
-                className="button-secondary !px-2"
-                onClick={(event) => {
-                  trigger.current = event.currentTarget;
-                  setPrint(false);
-                  setOpen(true);
-                }}
-              >
-                Simpan Tanpa Print
-              </button>
-            </div>
-            {canUseDrafts && (
-              <button
-                type="button"
-                className="mt-3 w-full text-xs font-medium text-emerald-700 disabled:text-slate-400"
-                disabled={!cart.length || !outlet}
-                onClick={saveDraft}
-              >
-                Simpan draft pesanan
-              </button>
-            )}
+
+            <label className="field text-xs">Jenis struk (untuk cetak)<select value={receiptKind} disabled={pending || retrying} onChange={event => setReceiptKind(event.target.value as ReceiptKind)}><option value="CUSTOMER">Pelanggan</option><option value="PRODUCTION">Dapur / Produksi</option><option value="PACKING">Packing / Topping</option></select></label>
+            <p className="pos-checkout-caption">Periksa pembayaran sebelum menyimpan transaksi untuk {userName}.</p>
           </div>
-        </section>
-      </div>
-      {open && (
-        <dialog
-          ref={dialog}
-          aria-labelledby="pos-payment-title"
-          onCancel={(event) => {
-            event.preventDefault();
-            close();
-          }}
-          className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white p-0 shadow-xl backdrop:bg-slate-900/45"
-        >
-          <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
-            <h2 id="pos-payment-title" className="font-bold">
-              Konfirmasi Pembayaran
-            </h2>
-            <button
-              type="button"
-              aria-label="Tutup pembayaran"
-              className="button-secondary"
-              onClick={close}
-            >
-              ×
-            </button>
-          </div>
-          <div className="space-y-4 p-6">
-            <p className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">
-              Pembayaran ini akan disimpan sebagai transaksi nyata di outlet yang dipilih. Pastikan
-              pesanan dan uang diterima sudah benar.
-            </p>
-            <p className="text-sm font-semibold">
-              {outlet?.name} · {userName}
-            </p>
-            <div className="space-y-2 text-xs">
-              {cart.map((item) => {
-                const product = catalog.find((product) => product.id === item.productId)!;
-                return (
-                  <div key={customizationKey(item)} className="flex justify-between gap-3">
-                    <span>
-                      {item.quantity} × {product.name}
-                      {item.customization && <small className="pos-cart-options block">{customizationLabels(item.customization).join(" · ")}</small>}
-                    </span>
-                    <span className="shrink-0">{rupiah(customizedPrice({ name: product.name, price: productPrice(product, method) }, item.customization, catalog.map(p => ({ name: p.name, price: productPrice(p, method) }))) * item.quantity)}</span>
-                  </div>
-                );
-              })}
-            </div>
-            <div className="flex justify-between border-t border-slate-100 pt-3 text-sm">
-              <span>{method}</span>
-              <strong>{rupiah(total)}</strong>
-            </div>
-            {method === "TUNAI" && (
-              <p className="flex justify-between text-sm">
-                <span>Kembalian</span>
-                <strong>{rupiah(received - total)}</strong>
-              </p>
-            )}
-            {print && (
-              <label className="field">
-                Jenis Struk
-                <select
-                  value={receiptKind}
-                  onChange={(e) => setReceiptKind(e.target.value as ReceiptKind)}
-                >
-                  <option value="CUSTOMER">Pelanggan</option>
-                  <option value="PRODUCTION">Dapur / Produksi</option>
-                  <option value="PACKING">Packing / Topping</option>
-                </select>
-              </label>
-            )}
-            {error && (
-              <p role="alert" className="rounded-xl bg-red-50 p-3 text-xs text-red-700">
-                {error}
-              </p>
-            )}
-            <button
-              type="button"
-              className="button-primary w-full"
-              disabled={pending || (!canPay && !attempt.current)}
-              onClick={finish}
-            >
-              {pending ? "Menyimpan…" : print ? "Simpan & Cetak Struk" : "Konfirmasi & Simpan"}
-            </button>
-          </div>
+          <footer className="pos-checkout-footer"><button type="button" className="button-primary" disabled={pending || (!canPay && !retrying)} onClick={() => void finish(true)}>{pending ? "Menyimpan…" : "Simpan & Print Struk"}</button><button type="button" className="button-secondary" disabled={pending || (!canPay && !retrying)} onClick={() => void finish(false)}>{pending ? "Menyimpan…" : "Simpan Tanpa Struk"}</button></footer>
         </dialog>
       )}
       {receipt?.print && (
