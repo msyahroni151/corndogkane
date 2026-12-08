@@ -109,7 +109,6 @@ export function PosCashier({
   const [cash, setCash] = useState("");
   const [open, setOpen] = useState(false);
   const [retrying, setRetrying] = useState(false);
-  const [receiptKind, setReceiptKind] = useState<ReceiptKind>("CUSTOMER");
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const [savedId, setSavedId] = useState<string | undefined>(draftId);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -393,7 +392,7 @@ export function PosCashier({
       }
       setReceipt({
         ...saved,
-        kind: receiptKind,
+        kind: "CUSTOMER",
         print: shouldPrint,
         date:
           new Intl.DateTimeFormat("id-ID", {
@@ -765,7 +764,6 @@ export function PosCashier({
               </p>
             )}
 
-            <label className="field text-xs">Jenis struk (untuk cetak)<select value={receiptKind} disabled={pending || retrying} onChange={event => setReceiptKind(event.target.value as ReceiptKind)}><option value="CUSTOMER">Pelanggan</option><option value="PRODUCTION">Dapur / Produksi</option><option value="PACKING">Packing / Topping</option></select></label>
             <p className="pos-checkout-caption">Periksa pembayaran sebelum menyimpan transaksi untuk {userName}.</p>
           </div>
           <footer className="pos-checkout-footer"><button type="button" className="button-primary" disabled={pending || (!canPay && !retrying)} onClick={() => void finish(true)}>{pending ? "Menyimpan…" : "Simpan & Print Struk"}</button><button type="button" className="button-secondary" disabled={pending || (!canPay && !retrying)} onClick={() => void finish(false)}>{pending ? "Menyimpan…" : "Simpan Tanpa Struk"}</button></footer>

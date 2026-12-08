@@ -27,3 +27,12 @@
 .pos-checkout-footer { position:sticky; bottom:0; z-index:2; display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:16px 24px; border-top:1px solid #e6eee8; background:white; }
 .pos-checkout-footer button { min-height:48px; font-size:12px; padding:10px; }
 @media (max-width:480px) { .pos-checkout-header,.pos-checkout-body { padding:16px; } .pos-checkout-footer { padding:12px 16px; grid-template-columns:1fr; gap:8px; } .pos-checkout-header h2 { font-size:18px; } }
+
+/* Keep the checkout footer aligned with the catalogue, regardless of cart length. */
+@media (min-width:1200px) {
+  .kane-pos-layout { align-items:stretch; }
+  .kane-pos-layout .kane-cart { display:flex; flex-direction:column; align-self:stretch; position:static; min-height:0; contain:size; }
+  .kane-pos-layout .kane-cart .pos-cart-header, .kane-pos-layout .kane-cart .pos-cart-checkout { flex:none; }
+  .kane-pos-layout .kane-cart .pos-cart-items { flex:1; min-height:0; max-height:none; }
+  .kane-pos-layout .kane-cart .pos-empty-cart { min-height:0; height:100%; }
+}
