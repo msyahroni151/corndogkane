@@ -14,9 +14,9 @@ export function canManageEmployee(actor:ManagementActor,employee:EmployeeTarget)
  return scope==="ALL" || scope==="CREW" && !!crewJobs[employee.department]?.includes(employee.position);
 }
 export function canOfferLoginRole(actor:ManagementActor,role:{id:string;systemKey?:string|null}) {
- return managementScope(actor)==="ALL" || managementScope(actor)==="CREW" && !role.systemKey && ["ROLE-CREW-OUTLET","ROLE-GUDANG"].includes(role.id);
+ return managementScope(actor)==="ALL" || managementScope(actor)==="CREW" && !role.systemKey && ["ROLE-CREW-OUTLET","ROLE-GUDANG","ROLE-PORTAL-KARYAWAN"].includes(role.id);
 }
 export function canAssignEmployeeRole(actor:ManagementActor,role:{id:string;systemKey?:string|null},employee:EmployeeTarget) {
- return canManageEmployee(actor,employee) && canOfferLoginRole(actor,role) && (managementScope(actor)==="ALL" || role.id===(employee.department==="OPERASIONAL OUTLET"?"ROLE-CREW-OUTLET":"ROLE-GUDANG"));
+ return canManageEmployee(actor,employee) && canOfferLoginRole(actor,role) && (managementScope(actor)==="ALL" || role.id==="ROLE-PORTAL-KARYAWAN" || role.id===(employee.department==="OPERASIONAL OUTLET"?"ROLE-CREW-OUTLET":"ROLE-GUDANG"));
 }
 export function jobLabel(value:string) {return value==="CREW BACKUP"?"LEADER CREW":value==="AREA SUPERVISOR"?"SUPERVISOR":value;}
