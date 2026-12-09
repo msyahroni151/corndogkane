@@ -150,7 +150,7 @@ export function PayrollSlip({
             ["Atas Nama", employee.bankAccountName || "—"],
           ]} />
         </div>
-        {Array.isArray(payroll.details) && (payroll.details as unknown as PayLine[]).some(line => line.latenessReference) && <section className="payroll-slip-notes"><h2>Catatan HR · Alasan telat</h2>{(payroll.details as unknown as PayLine[]).filter(line => line.latenessReference).map((line, index) => <p key={index} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{line.date} · {line.outlet}<br />{line.latenessReference}</p>)}</section>}
+        {Array.isArray(payroll.details) && (payroll.details as unknown as PayLine[]).some(line => line.latenessReference) && <section className="payroll-slip-notes"><h2>Catatan HR · Absensi</h2>{(payroll.details as unknown as PayLine[]).filter(line => line.latenessReference).map((line, index) => <p key={index} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{line.date} · {line.outlet}<br />{line.latenessReference}</p>)}</section>}
         {payroll.notes && <p className="payroll-slip-notes">{payroll.notes}</p>}
         <footer className="money-slip-signatures">
           <div><p>Dibuat oleh</p><strong>{preparedBy}</strong></div>

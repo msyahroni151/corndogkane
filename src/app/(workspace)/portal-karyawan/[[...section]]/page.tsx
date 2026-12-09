@@ -532,6 +532,7 @@ export default async function Page({
         locationAccuracy: true,
         status: true,
         reviewPurpose: true, lateEvidenceName: true,
+        schedule: { select: { attendance: { select: { lateFineWaiver: true } } } },
         decisionNotes: true,
       },
       orderBy: { capturedAt: "desc" },
@@ -651,7 +652,7 @@ export default async function Page({
       <Table heads={["Waktu WIB", "Jenis", "Status", "Bukti", "Koordinat GPS", "Catatan petugas"]} empty="Belum ada bukti absensi pada periode ini."
         rows={captures.map(c => [c.capturedAt.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }), c.kind === "IN" ? "Masuk" : "Pulang",
           captureStatus(c),
-          <PhotoLink key={c.id} type="cart" id={c.id} label="Lihat bukti" />, <AttendanceGps key={c.id + "gps"} latitude={c.latitude} longitude={c.longitude} accuracy={c.locationAccuracy} />, <div key={c.id + "decision"} className="whitespace-pre-wrap break-words">{c.decisionNotes || "-"}{c.lateEvidenceName && <a className="mt-2 block text-emerald-700 underline" href={`/api/portal/late-evidence/${c.id}`}>Lampiran bukti telat</a>}</div>])} />
+          <PhotoLink key={c.id} type="cart" id={c.id} label="Lihat bukti" />, <AttendanceGps key={c.id + "gps"} latitude={c.latitude} longitude={c.longitude} accuracy={c.locationAccuracy} />, <div key={c.id + "decision"} className="whitespace-pre-wrap break-words">{c.decisionNotes || "-"}{c.schedule.attendance?.lateFineWaiver && <p className="mt-2 text-emerald-800">Pembebasan denda HR: {c.schedule.attendance.lateFineWaiver}</p>}{c.lateEvidenceName && <a className="mt-2 block text-emerald-700 underline" href={`/api/portal/late-evidence/${c.id}`}>Lampiran bukti telat</a>}</div>])} />
     </div>;
   }
   return (
@@ -914,7 +915,7 @@ export default async function Page({
                 <PhotoLink type="cart" id={c.id} label={c.method === "PHOTO" ? "Foto & GPS" : "Area kerja"} />
               </div>,
               <AttendanceGps key="gps" latitude={c.latitude} longitude={c.longitude} accuracy={c.locationAccuracy} />,
-              <div key={c.id + "decision"} className="whitespace-pre-wrap break-words">{c.decisionNotes || "-"}{c.lateEvidenceName && <a className="mt-2 block text-emerald-700 underline" href={`/api/portal/late-evidence/${c.id}`}>Lampiran bukti telat</a>}</div>,
+              <div key={c.id + "decision"} className="whitespace-pre-wrap break-words">{c.decisionNotes || "-"}{c.schedule.attendance?.lateFineWaiver && <p className="mt-2 text-emerald-800">Pembebasan denda HR: {c.schedule.attendance.lateFineWaiver}</p>}{c.lateEvidenceName && <a className="mt-2 block text-emerald-700 underline" href={`/api/portal/late-evidence/${c.id}`}>Lampiran bukti telat</a>}</div>,
             ])}
           />
         </>

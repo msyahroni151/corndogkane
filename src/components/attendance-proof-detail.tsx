@@ -1,4 +1,5 @@
 import { captureStatus } from "@/lib/lateness-review";
+import { rupiah } from "@/lib/money";
 import Image from "next/image";
 import { FormDialog } from "@/components/form-dialog";
 import { AttendanceGps } from "@/components/attendance-gps";
@@ -10,9 +11,10 @@ export type AttendanceProof = {
   latitude: number | null; longitude: number | null; locationAccuracy: number | null;
   submissionNotes: string | null; decisionNotes: string | null; reviewedAt: Date | null;
 };
-export function AttendanceProofDetail({ name, date, proofs, canReview }: { name: string; date: string; proofs: AttendanceProof[]; canReview: boolean }) {
+export function AttendanceProofDetail({ name, date, proofs, canReview, fine, waiver }: { name: string; date: string; proofs: AttendanceProof[]; canReview: boolean; fine?: number; waiver?: string | null }) {
   return <FormDialog title={`Detail absensi · ${name}`} subtitle={date} trigger="Detail" wide triggerClassName="button-secondary">
     <div className="space-y-5">
+      {fine !== undefined && <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm"><p>Denda telat saat ini: <strong>{rupiah(fine)}</strong></p>{waiver && <p className="mt-2 whitespace-pre-wrap break-words text-emerald-800">Pembebasan denda HR: {waiver}</p>}</div>}
       {!proofs.length && <p className="rounded-xl bg-slate-50 p-5 text-sm text-slate-500">Belum ada foto absensi yang dikirim untuk jadwal ini. Absensi yang diinput manual tidak memiliki foto bukti.</p>}
       {proofs.map(c => <article key={c.id} className="overflow-hidden rounded-2xl border border-slate-200">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50 px-5 py-4">

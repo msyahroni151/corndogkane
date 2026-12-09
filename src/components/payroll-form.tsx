@@ -4,7 +4,7 @@ import { EditableCombobox } from "@/components/editable-combobox";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCloseFormDialog } from "@/components/form-dialog";
-import { saveAttendance } from "@/app/attendance-actions";
+import { saveLateFine } from "@/app/attendance-fine-actions";
 import { createPayroll, decidePayroll, type PayrollFormState } from "@/app/payroll-actions";
 import { rupiah } from "@/lib/money";
 import type { FormState } from "@/lib/form-state";
@@ -15,7 +15,7 @@ type LateDay = NonNullable<PayrollFormState["preview"]>["lateDays"][number];
 function PayrollAttendanceCorrection({ day, onSaved }: { day: LateDay; onSaved: () => void }) {
   const [waive, setWaive] = useState(!!day.waiver);
   const [state, action, pending] = useActionState<FormState, FormData>(async (previous, form) => {
-    const result = await saveAttendance(previous, form);
+    const result = await saveLateFine(previous, form);
     if (result.success) onSaved();
     return result;
   }, {});
@@ -28,33 +28,11 @@ function PayrollAttendanceCorrection({ day, onSaved }: { day: LateDay; onSaved: 
       <input type="hidden" name="scheduleId" value={day.scheduleId} />
       <input type="hidden" name="scheduleVersion" value={day.scheduleVersion} />
       <input type="hidden" name="version" value={day.version} />
-      <input type="hidden" name="status" value={day.status} />
-      <input type="hidden" name="notes" value={day.notes} />
       <p className="font-medium">
         {day.date} · {day.outlet}
       </p>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className="field">
-            Check-in
-            <LocalInput type="time" name="checkIn" defaultValue={day.checkIn} required />
-          </label>
-          <label className="mt-2 flex items-center gap-2 text-sm">
-            <input type="checkbox" name="checkInNextDay" defaultChecked={day.checkInNextDay} />
-            Masuk hari berikutnya
-          </label>
-        </div>
-        <div>
-          <label className="field">
-            Check-out
-            <LocalInput type="time" name="checkOut" defaultValue={day.checkOut} />
-          </label>
-          <label className="mt-2 flex items-center gap-2 text-sm">
-            <input type="checkbox" name="checkOutNextDay" defaultChecked={day.checkOutNextDay} />
-            Pulang hari berikutnya
-          </label>
-        </div>
-      </div>
+      <dl className="grid gap-3 rounded-xl bg-slate-50 p-3 text-sm sm:grid-cols-2"><div><dt className="text-xs text-slate-500">Check-in tercatat</dt><dd className="mt-1 font-semibold">{day.checkIn}{day.checkInNextDay ? " (+1 hari)" : ""}</dd></div><div><dt className="text-xs text-slate-500">Check-out tercatat</dt><dd className="mt-1 font-semibold">{day.checkOut || "Belum absen pulang"}{day.checkOutNextDay ? " (+1 hari)" : ""}</dd></div></dl>
+      <p className="text-xs leading-relaxed text-slate-500">Pembebasan denda tidak mengubah jam kehadiran. Untuk koreksi jam, gunakan <a href="/absensi" className="text-emerald-700 underline">Absensi pada Karyawan &amp; SDM</a>.</p>
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
@@ -83,7 +61,7 @@ function PayrollAttendanceCorrection({ day, onSaved }: { day: LateDay; onSaved: 
         </p>
       )}
       <button type="submit" className="button-primary" disabled={pending}>
-        {pending ? "Menyimpan…" : "Simpan koreksi absensi"}
+        {pending ? "Menyimpan…" : "Simpan denda telat"}
       </button>
     </form>
   );
@@ -266,7 +244,7 @@ export function PayrollForm({
                     </div>
                   ))}
                 </dl>
-                {preview.lateDays.some(day => day.hrReference) && <section className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 space-y-3"><h3 className="font-semibold text-emerald-900">Catatan HR · Alasan telat</h3>{preview.lateDays.filter(day => day.hrReference).map(day => <div key={day.scheduleId} className="text-sm"><p className="font-semibold">{day.date} · {day.outlet}</p><p className="mt-1 whitespace-pre-wrap break-words text-slate-600">{day.hrReference}</p></div>)}</section>}
+                {!!preview.hrReferences?.length && <section className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 space-y-3"><h3 className="font-semibold text-emerald-900">Catatan HR · Absensi</h3>{preview.hrReferences.map((entry, index) => <div key={index} className="text-sm"><p className="font-semibold">{entry.date} · {entry.outlet}</p><p className="mt-1 whitespace-pre-wrap break-words text-slate-600">{entry.notes}</p></div>)}</section>}
                 <div className="flex flex-wrap gap-2">
                   {preview.loanEligible && (
                     <button
@@ -387,7 +365,7 @@ export function PayrollForm({
                                       disabled={pending}
                                       onClick={() => setSelectedDay(entry.scheduleId)}
                                     >
-                                      Edit absensi
+                                      Edit denda
                                     </button>
                                   )}
                             </td>

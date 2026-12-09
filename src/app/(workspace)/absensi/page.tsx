@@ -555,7 +555,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
                         ) : (
                           "—"
                         )}
-                        <AttendanceProofDetail name={row.employeeName} date={displayDate(row.date)} proofs={row.portalCaptures} canReview={canReviewAttendance(user)} />
+                        <AttendanceProofDetail name={row.employeeName} date={displayDate(row.date)} proofs={row.portalCaptures} canReview={canReviewAttendance(user)} fine={summary.lateFine} waiver={a?.lateFineWaiver} />
                         </div>
                       </td>
                     </tr>

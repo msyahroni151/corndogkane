@@ -87,7 +87,7 @@ export function payrollLines(
     }
     return {
       ...(day.trainingMode ? { trainingMode: day.trainingMode } : {}),
-      ...(latenessReference(day.portalCaptures) ? { latenessReference: latenessReference(day.portalCaptures) } : {}),
+      ...(latenessReference(day.portalCaptures, day.attendance?.lateFineWaiver) ? { latenessReference: latenessReference(day.portalCaptures, day.attendance?.lateFineWaiver) } : {}),
       date,
       outletId: day.outletId ?? null,
       outlet: day.outletName || day.location || "—",

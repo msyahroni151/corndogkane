@@ -1,4 +1,7 @@
 "use server";
+import { saveLateFine } from "@/app/attendance-fine-actions";
+import { approveCorrectedAttendance } from "@/lib/attendance-correction";
+import { canReviewAttendance } from "@/lib/attendance-review-authority";
 import { isWorkingSchedule } from "@/lib/schedules";
 import { attendanceDateError } from "@/lib/attendance-date";
 import { todayWib } from "@/lib/placements";
@@ -21,15 +24,12 @@ function invalid(message: string): never {
   throw e;
 }
 export async function saveAttendance(_: FormState, form: FormData): Promise<FormState> {
+  // Older payroll forms may still post here; they can only update the fine.
+  if (form.has("lateFineWaiver")) return saveLateFine(_, form);
   await requireAccess("absensi", "edit");
   const user = await requireAccess("absensi");
   const get = (key: string) => String(form.get(key) || "").trim();
   const status = get("status");
-  const fineCorrection = form.has("lateFineWaiver");
-  if (fineCorrection) await requireAccess("payroll", "create");
-  const lateFineWaiver = get("lateFineWaiver");
-  if (lateFineWaiver.length > 500)
-    return { error: "Alasan pembebasan denda maksimal 500 karakter." };
   if (status === "OUTLET_ONLY") return saveOutletCorrection(form);
   if (!Object.hasOwn(attendanceLabels, status)) return { error: "Status kehadiran tidak valid." };
   let checkInMinutes: number | null, checkOutMinutes: number | null;
@@ -113,14 +113,15 @@ export async function saveAttendance(_: FormState, form: FormData): Promise<Form
           checkInNextDay: checkInMinutes !== null && checkInNextDay,
           checkOutNextDay: checkOutMinutes !== null && checkOutNextDay,
           notes: get("notes") || null,
-          ...(fineCorrection ? { lateFineWaiver: lateFineWaiver || null } : {}),
           updatedById: user.id,
         };
-        await tx.attendance.upsert({
+        const saved = await tx.attendance.upsert({
           where: { scheduleId: schedule.id },
           create: { ...data, scheduleId: schedule.id },
           update: data,
         });
+        if (canReviewAttendance(user))
+          await approveCorrectedAttendance(tx, schedule.id, schedule.employeeId, saved, user.id);
       },
       { timeout: 10000 },
     );

@@ -50,6 +50,7 @@ export type PayrollFormState = FormState & {
     gross: number;
     loans: { id: string; left: number; amount: number }[];
     canEditAttendance: boolean;
+    hrReferences?: { date: string; outlet: string; notes: string }[];
     lateDays: {
       scheduleId: string;
       scheduleVersion: string;
@@ -318,6 +319,11 @@ export async function createPayroll(
             gross,
             loans,
             canEditAttendance: hasAction(user, "absensi", "edit"),
+            hrReferences: source.fines.flatMap(day => {
+              const notes = latenessReference(day.portalCaptures, day.attendance?.lateFineWaiver);
+              if (!notes || (day.date < startDate && !attendanceSummary(day, day.attendance).lateMinutes)) return [];
+              return [{ date: displayDate(day.date), outlet: day.outletName || day.location || "—", notes }];
+            }),
             lateDays: source.fines.flatMap((day) => {
               const attendance = day.attendance;
               const summary = attendanceSummary(day, attendance);
@@ -339,7 +345,7 @@ export async function createPayroll(
                   minutes: summary.lateMinutes,
                   fine: summary.lateFine,
                   waiver: attendance.lateFineWaiver ?? "",
-                  hrReference: latenessReference(day.portalCaptures),
+                  hrReference: latenessReference(day.portalCaptures, day.attendance?.lateFineWaiver),
                   notes: hasAction(user, "absensi", "edit") ? (attendance.notes ?? "") : "",
                   paid: source.paid.some(
                     (row) => row.startDate <= day.date && day.date <= row.endDate,
