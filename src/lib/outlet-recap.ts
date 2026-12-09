@@ -1,5 +1,8 @@
 import { operationalCash } from "@/lib/outlet-operations";
 export type OutletRecapRow = {
+  isOpening?: boolean;
+  openingCrewName?: string | null;
+  openingCrewCode?: string | null;
   operationalStatus?: "BUKA" | "TUTUP";
   operationalNotes?: string;
   salesSource?: string;
@@ -37,6 +40,8 @@ export const recapColumns = [
   { key: "salesSource", label: "Sumber Penjualan", group: "Identitas Rekap" },
   { key: "crewId", label: "ID Crew", group: "Identitas Rekap" },
   { key: "crewName", label: "Nama Crew", group: "Identitas Rekap" },
+  { key: "openingStatus", label: "Openingan", group: "Identitas Rekap" },
+  { key: "openingCrewName", label: "Crew Kedua Openingan", group: "Identitas Rekap" },
   { key: "trainingCrewName", label: "Crew Training", group: "Identitas Rekap" },
   { key: "mozarella", label: "Mozarella", group: "Isian" },
   { key: "mix", label: "Mix", group: "Isian" },
@@ -92,6 +97,8 @@ export function recapValue(row: OutletRecapRow, key: string): string | number | 
   if (key === "doughUsed") return row.doughUsed ?? null;
   if (key === "reference" || key === "outletName" || key === "crewId") return row[key];
   if (key === "crewName") return row.crewCode || row.crewName;
+  if (key === "openingStatus") return row.isOpening ? "Ya" : "Tidak";
+  if (key === "openingCrewName") return row.openingCrewCode || row.openingCrewName || "";
   if (key === "trainingCrewName") return row.trainingCrewName;
   if (key === "expenseAmount" || key === "expenseNotes") return row[key];
   if (Object.hasOwn(row.quantities, key))

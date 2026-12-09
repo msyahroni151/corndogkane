@@ -1,12 +1,12 @@
 "use client";
-import { OutletDailyStatusForm } from "@/components/outlet-daily-status-form";
 import { PosProductSummary } from "@/components/pos-product-summary";
 import { outletBonus, outletBonusRate } from "@/lib/outlet-bonus";
+import { openingBonusShares } from "@/lib/opening-bonus";
 
 import { useEffect, useRef, useState } from "react";
 
 import { EditableCombobox } from "@/components/editable-combobox";
-import { LocalInput } from "@/components/local-input";
+import { dateToDisplay } from "@/lib/local-date";
 
 import { notifySuccess } from "@/components/notification-toasts";
 
@@ -38,7 +38,7 @@ export function OutletOperationDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
 
-  const [date, setDate] = useState(initialDate),
+  const [date] = useState(initialDate),
     [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -79,7 +79,7 @@ export function OutletOperationDialog({
         <div>
           <h2 id="outlet-operation-title">Operasional Outlet · {outlet.name}</h2>
 
-          <p>Isi rekap penjualan per tanggal operasional.</p>
+          <p>Rekap penjualan {dateToDisplay(date)} WIB.</p>
         </div>
 
         <button
@@ -94,29 +94,12 @@ export function OutletOperationDialog({
       </header>
 
       <div className="operation-dialog-body">
-        <label className="field operation-date">
-          Tanggal Operasional *
-          <LocalInput
-            type="date"
-            aria-label="Tanggal Operasional"
-            value={date}
-            required
-            disabled={saving}
-            onChange={(event) => setDate(event.target.value)}
-          />
-        </label>
-
-        {date ? (
-          <OperationDateForm
-            key={date}
-            date={date}
-            outletId={outlet.id}
-            onSaving={setSaving}
-            onSaved={onSaved}
-          />
-        ) : (
-          <p className="operation-form-note">Isi tanggal operasional yang valid.</p>
-        )}
+        <OperationDateForm
+          date={date}
+          outletId={outlet.id}
+          onSaving={setSaving}
+          onSaved={onSaved}
+        />
       </div>
     </dialog>
   );
@@ -143,8 +126,6 @@ function OperationDateForm({
     [error, setError] = useState("");
 
   const [retry, setRetry] = useState(0);
-  const [statusBusy, setStatusBusy] = useState(false);
-  const [operationalMode, setOperationalMode] = useState<"BUKA" | "TUTUP" | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -200,33 +181,20 @@ function OperationDateForm({
       </div>
     );
 
-  const closed = operationalMode ? operationalMode === "TUTUP" : !!loaded.dailyStatus?.closed;
-  const reportSaving = (pending: boolean) => {
-    setStatusBusy(pending);
-    onSaving(pending);
-  };
+  if (loaded.recordedClosed)
+    return <p className="operation-form-note">Tanggal ini tercatat tutup dalam riwayat outlet.</p>;
+  if (!loaded.scheduled && !loaded.entry)
+    return (
+      <p className="operation-form-note">Belum ada jadwal kerja untuk outlet pada tanggal ini.</p>
+    );
   return (
-    <>
-      <OutletDailyStatusForm
-        loaded={loaded}
-        date={date}
-        outletId={outletId}
-        closed={closed}
-        disabled={statusBusy}
-        onModeChange={setOperationalMode}
-        onSaving={reportSaving}
-        onSaved={onSaved}
-      />
-      {!closed && !loaded.dailyStatus?.closed && (
-        <OperationFields
-          loaded={loaded}
-          date={date}
-          outletId={outletId}
-          onSaving={reportSaving}
-          onSaved={onSaved}
-        />
-      )}
-    </>
+    <OperationFields
+      loaded={loaded}
+      date={date}
+      outletId={outletId}
+      onSaving={onSaving}
+      onSaved={onSaved}
+    />
   );
 }
 
@@ -252,6 +220,13 @@ function OperationFields({
   onSaved: () => void;
 }) {
   const entry = loaded.entry;
+  const mandatoryOpening = loaded.openingScheduled === true;
+  const [isOpening, setIsOpening] = useState(entry?.isOpening || false);
+  const [openingCrewId, setOpeningCrewId] = useState(entry?.openingCrewId || "");
+  const [openingCrewSearch, setOpeningCrewSearch] = useState(
+    loaded.employees.find(crew => crew.id === entry?.openingCrewId)?.name || entry?.openingCrewLabel || "",
+  );
+  const openingChoices = loaded.employees.filter(employee => employee.active && !employee.isTrainee);
   const preferPos =
     !!loaded.liveSales &&
     (entry?.hasManual === false ||
@@ -342,6 +317,7 @@ function OperationFields({
       total,
     ),
   );
+  const bonusShares = openingBonusShares(bonus, isOpening);
   async function save(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -350,6 +326,10 @@ function OperationFields({
     if (!crewId) {
       setError("Pilih kode crew dari daftar yang tersedia.");
 
+      return;
+    }
+    if (isOpening && (!openingCrewId || openingCrewId === crewId)) {
+      setError("Pilih crew kedua Openingan yang berbeda dari crew pertama.");
       return;
     }
 
@@ -374,6 +354,8 @@ function OperationFields({
           version: entry?.version ?? null,
 
           crewId,
+          isOpening,
+          openingCrewId: isOpening ? openingCrewId : null,
 
           trainingCrewName: trainingCrewName.trim() || null,
 
@@ -412,14 +394,27 @@ function OperationFields({
   return (
     <form onSubmit={save} aria-busy={pending}>
       <fieldset disabled={pending}>
+        <section className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4" aria-label="Pengaturan Openingan">
+          <label className="flex cursor-pointer items-center gap-3 text-sm font-semibold text-emerald-900">
+            <input type="checkbox" className="h-4 w-4 accent-emerald-700" checked={isOpening} required={mandatoryOpening} onChange={event => {
+              setIsOpening(event.target.checked);
+              if (!event.target.checked) { setOpeningCrewId(""); setOpeningCrewSearch(""); }
+              else if (!openingChoices.some(crew => crew.id === crewId)) { setCrewId(""); setCrewSearch(""); }
+            }} />
+            Openingan · dua crew
+          </label>
+          <p className="mt-2 text-xs font-semibold text-emerald-900">Jadwal HR: {mandatoryOpening ? "Openingan" : "belum ditandai Openingan"}. {mandatoryOpening ? "Wajib centang untuk mengonfirmasi Openingan aktual." : "Centang jika pelaksanaan aktual adalah Openingan."}</p>
+          <p className="mt-2 text-xs leading-5 text-emerald-900/80">{isOpening ? "Upah harian penuh masing-masing mengikuti absensi. Bonus omset outlet dibagi 50% untuk setiap crew." : "Centang jika outlet dijaga dua crew untuk Openingan."}</p>
+          <p className="mt-2 text-xs leading-5 text-emerald-900/80">Isi dua crew yang benar-benar menjaga. Bonus mengikuti rekap ini; upah menunggu absensi HR masing-masing crew.</p>
+        </section>
         <div className="operation-crews">
           <label className="field">
-            Nama Crew *
+            {isOpening ? "Crew 1 *" : "Nama Crew *"}
             <EditableCombobox
               type="text"
               aria-label="Nama Crew"
               aria-autocomplete="list"
-              options={loaded.employees
+              options={(isOpening ? openingChoices : loaded.employees)
                 .filter((employee) => employee.active)
                 .map((employee) => employee.name)}
               required
@@ -442,6 +437,22 @@ function OperationFields({
               }}
             />
           </label>
+
+          {isOpening && <label className="field">Crew 2 *
+            <EditableCombobox aria-label="Crew kedua Openingan" value={openingCrewSearch} required autoComplete="off"
+              placeholder="Ketik untuk mencari kode crew kedua..."
+              options={openingChoices.filter(crew => crew.id !== crewId).map(crew => crew.name)}
+              onValueChange={text => {
+                setOpeningCrewSearch(text);
+                const matched = openingChoices.find(crew => crew.id !== crewId && crew.name.toUpperCase() === text.trim().toUpperCase());
+                setOpeningCrewId(matched?.id || "");
+              }}
+              onBlur={() => {
+                const matched = loaded.employees.find(crew => crew.id === openingCrewId);
+                if (matched) setOpeningCrewSearch(matched.name);
+              }}
+            />
+          </label>}
 
           <label className="field">
             Nama Crew Training
@@ -681,7 +692,7 @@ function OperationFields({
 
         <div className="operation-totals">
           <div>
-            <span>Bonus crew (langsung masuk saldo)</span>
+            <span>{isOpening ? "Total bonus omset outlet" : "Bonus crew (langsung masuk saldo)"}</span>
             <strong>{bonus == null ? "Atur tarif outlet" : rupiah(bonus)}</strong>
           </div>
           <div>
@@ -689,6 +700,14 @@ function OperationFields({
             <strong>{cashReceived === "" ? "—" : rupiah(Number(cashReceived) - cash)}</strong>
           </div>
         </div>
+        {isOpening && <section className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4" aria-label="Pembagian bonus Openingan">
+          <h3 className="text-xs font-semibold text-emerald-900">Bonus omset · masing-masing crew</h3>
+          <dl className="mt-3 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+            <div><dt>{crewSearch || "Crew 1"} · 50%</dt><dd className="mt-1 font-bold">{bonusShares.first == null ? "Atur tarif outlet" : rupiah(bonusShares.first)}</dd></div>
+            <div><dt>{loaded.employees.find(crew => crew.id === openingCrewId)?.name || "Crew 2"} · 50%</dt><dd className="mt-1 font-bold">{bonusShares.second == null ? "Atur tarif outlet" : rupiah(bonusShares.second)}</dd></div>
+          </dl>
+          <p className="mt-3 text-xs leading-5">Bonus masuk ke saldo masing-masing crew dan digunakan pada payroll. Jadwal serta absensi setiap crew tetap harus diisi oleh HR.</p>
+        </section>}
         <p className="operation-form-note">
           Cash = omzet − QRIS − total online food − pengeluaran.
         </p>

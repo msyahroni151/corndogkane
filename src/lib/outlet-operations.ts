@@ -18,6 +18,9 @@ export const operationalPayments = [
   { key: "shopeefood", label: "ShopeeFood" },
 ] as const;
 export type OperationalEntry = {
+  isOpening?: boolean;
+  openingCrewId?: string | null;
+  openingCrewLabel?: string | null;
   hasManual?: boolean;
   salesSource?: string;
   version: string;
@@ -37,8 +40,11 @@ export type OperationalEntry = {
   shopeefood: number;
 };
 export type OperationalLoad = {
+  openingScheduled?: boolean;
+  openingCrewIds?: string[];
   liveProductTotals?: ReturnType<typeof posProductTotals>;
-  dailyStatus?: { closed: boolean; notes: string; version: string } | null;
+  recordedClosed: boolean;
+  scheduled: boolean;
   liveSales?: {
     totalGross: number;
     qris: number;
@@ -49,7 +55,7 @@ export type OperationalLoad = {
   dailyRate?: number | null;
   outletName?: string;
   entry: OperationalEntry | null;
-  employees: { id: string; name: string; active: boolean }[];
+  employees: { id: string; name: string; active: boolean; isTrainee?: boolean }[];
 };
 export function snapshotItems(value: unknown) {
   const data =

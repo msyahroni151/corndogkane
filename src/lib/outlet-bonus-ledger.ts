@@ -3,8 +3,9 @@ import type { Prisma } from "@/generated/prisma/client";
 import { allocateBusinessId } from "@/lib/business-id";
 import { rupiah, validateLedger } from "@/lib/money";
 import { resolveOutletBonusRecipient, BonusSyncError } from "@/lib/outlet-bonus-recipient";
+import { openingBonusShares } from "@/lib/opening-bonus";
 export { BonusSyncError } from "@/lib/outlet-bonus-recipient";
-export async function syncOutletBonus(
+async function syncBonusShare(
   tx: Prisma.TransactionClient,
   row: {
     id: string;
@@ -18,24 +19,18 @@ export async function syncOutletBonus(
   },
   userId: string,
   reservedInitialId?: string,
+  share?: { postingKey: string; recipient: { employeeId: string; employeeName: string } | null; opening: boolean },
 ) {
   if (!isCurrentBonusDate(row.date)) return;
-  const current = await tx.outletOperation.findUnique({
-    where: { id: row.id },
-    select: { salesPending: true, outletId: true },
-  });
-  if (current?.salesPending)
-    throw new BonusSyncError(
-      "Konfirmasikan sumber penjualan terlebih dahulu sebelum memproses bonus.",
-    );
-  const recipient = await resolveOutletBonusRecipient(tx, { ...row, outletId: row.outletId || current?.outletId });
-  const postingKey = `OUTLET-BONUS:${row.id}`;
+  const postingKey = share?.postingKey || `OUTLET-BONUS:${row.id}`;
   const latest = () =>
     tx.moneyEntry.findFirst({
       where: { OR: [{ postingKey }, { postingKey: { startsWith: postingKey + ":" } }] },
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     });
   let old = await latest();
+  const recipient = share?.recipient || (old ? { employeeId: old.employeeId, employeeName: old.employeeName } : null);
+  if (!recipient) return;
   const employees = [...new Set([recipient.employeeId, ...(old ? [old.employeeId] : [])])].sort();
   for (const id of employees)
     await tx.$executeRaw`SELECT id FROM employees WHERE id=${id} FOR UPDATE`;
@@ -97,7 +92,7 @@ export async function syncOutletBonus(
     date: row.date,
     kind: "BONUS_EARNED" as const,
     amount,
-    notes: `Bonus omzet otomatis · ${row.outletName} · omzet Rp ${row.totalGross.toLocaleString("id-ID")} · rekap ${row.id}`,
+    notes: `Bonus omset otomatis${share?.opening ? " · Openingan 50%" : ""} · ${row.outletName} · omset Rp ${row.totalGross.toLocaleString("id-ID")} · rekap ${row.id}`,
     status: amount ? ("APPROVED" as const) : ("REJECTED" as const),
     decidedById: userId,
     decidedAt: new Date(),
@@ -134,4 +129,37 @@ export async function syncOutletBonus(
       },
     });
   }
+}
+
+export async function syncOutletBonus(
+  tx: Prisma.TransactionClient,
+  row: Parameters<typeof syncBonusShare>[1],
+  userId: string,
+  reservedInitialId?: string,
+) {
+  if (!isCurrentBonusDate(row.date)) return;
+  const current = await tx.outletOperation.findUniqueOrThrow({
+    where: { id: row.id },
+    select: { salesPending: true, outletId: true, isOpening: true, openingCrewId: true, openingCrewName: true },
+  });
+  if (current.salesPending) throw new BonusSyncError("Konfirmasikan sumber penjualan terlebih dahulu sebelum memproses bonus.");
+  const first = await resolveOutletBonusRecipient(tx, { ...row, outletId: row.outletId || current.outletId });
+  let second: { employeeId: string; employeeName: string } | null = null;
+  if (current.isOpening) {
+    const crew = current.openingCrewId ? await tx.employee.findUnique({ where: { id: current.openingCrewId }, select: { id: true, fullName: true, isTrainee: true } }) : null;
+    if (!crew || crew.isTrainee || crew.id === first.employeeId)
+      throw new BonusSyncError("Openingan memerlukan dua crew karyawan yang berbeda.");
+    second = { employeeId: crew.id, employeeName: current.openingCrewName || crew.fullName };
+  }
+  const firstKey = `OUTLET-BONUS:${row.id}`, secondKey = `OUTLET-BONUS:OPENING:${row.id}`;
+  const previous = await tx.moneyEntry.findMany({
+    where: { OR: [{ postingKey: firstKey }, { postingKey: { startsWith: firstKey + ":" } }, { postingKey: secondKey }, { postingKey: { startsWith: secondKey + ":" } }] },
+    select: { employeeId: true },
+  });
+  // Lock both recipients and historical recipients in a stable order before either share changes.
+  for (const id of [...new Set([first.employeeId, ...(second ? [second.employeeId] : []), ...previous.map(entry => entry.employeeId)])].sort())
+    await tx.$executeRaw`SELECT id FROM employees WHERE id=${id} FOR UPDATE`;
+  const shares = openingBonusShares(row.bonusAmount, current.isOpening);
+  await syncBonusShare(tx, { ...row, bonusAmount: shares.first }, userId, reservedInitialId, { postingKey: firstKey, recipient: first, opening: current.isOpening });
+  await syncBonusShare(tx, { ...row, bonusAmount: current.isOpening ? shares.second : 0 }, userId, undefined, { postingKey: secondKey, recipient: second, opening: current.isOpening });
 }

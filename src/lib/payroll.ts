@@ -3,6 +3,7 @@ import { trainingRate } from "@/lib/training";
 import { attendanceSummary } from "@/lib/attendance";
 import { isWarehouse } from "@/lib/schedules";
 export type PayrollDay = {
+  actualOpening?: { operationId: string; assigned: boolean; opening?: boolean };
   portalCaptures?: LatenessReview[];
   trainingMode?: string | null;
   id: string;
@@ -98,7 +99,7 @@ export function payrollLines(
       standby: day.role === "BACKUP" && day.status === "STANBY" ? 50000 : 0,
       solo,
       fine: summary.lateFine,
-      validation: summary.validation,
+      validation: day.actualOpening ? (day.actualOpening.assigned ? summary.validation + (day.actualOpening.opening === false ? " · Outlet aktual sesuai rekap admin" : " · Openingan sesuai rekap admin") : "Tidak bertugas · rekap Openingan admin") : summary.validation,
     };
   });
 }

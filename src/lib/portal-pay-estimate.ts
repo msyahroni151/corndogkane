@@ -6,6 +6,7 @@ import { attendanceSummary } from "@/lib/attendance";
 import { outstandingLoans } from "@/lib/loan-balances";
 import { isCurrentLedgerEntry } from "@/lib/bonus-period";
 import { settlementLeft, SETTLEMENT_PENDING_START } from "@/lib/settlements";
+import { applyOpeningActuals, loadOpeningActuals } from "@/lib/opening-payroll";
 
 type Employee = { id: string; position: string; baseSalary: number | null; salaryBasis: string | null; employeeType: string | null; isTrainee: boolean };
 type Paid = { id: string; startDate: Date; endDate: Date; lateDeduction: number };
@@ -28,7 +29,7 @@ export function estimatePortalPay(employee: Employee, days: PayrollDay[], cowork
 
 export async function loadPortalPayEstimate(db: PrismaClient, employee: Employee, today: string) {
   const from = today.slice(0, 7) + "-01", asOf = parseCivilDate(today);
-  const [days, coworkers, paid, ledger, fines, settlements] = await Promise.all([
+  const [plannedDays, coworkers, paid, ledger, plannedFines, settlements] = await Promise.all([
     db.schedule.findMany({ where: { employeeId: employee.id, date: { gte: parseCivilDate(from), lte: asOf } }, include: { attendance: true }, orderBy: { date: "asc" } }),
     db.schedule.findMany({ where: { role: { in: ["CREW_GUDANG", "LEADER_SHIFT"] }, date: { gte: parseCivilDate(from), lte: asOf } }, include: { attendance: true } }),
     db.payroll.findMany({ where: { employeeId: employee.id, status: "PAID" }, select: { id: true, startDate: true, endDate: true, lateDeduction: true } }),
@@ -36,6 +37,10 @@ export async function loadPortalPayEstimate(db: PrismaClient, employee: Employee
     db.schedule.findMany({ where: { employeeId: employee.id, date: { lte: asOf } }, include: { attendance: true } }),
     db.settlementReview.findMany({ where: { employeeId: employee.id, status: "APPROVED", date: { gte: SETTLEMENT_PENDING_START, lte: asOf } }, include: { deductions: true, manualPayments: true } }),
   ]);
+  try {
+  const openingActuals = await loadOpeningActuals(db, employee.id, asOf, [...new Set(plannedFines.flatMap(day => day.outletId ? [day.outletId] : []))]);
+  const days = applyOpeningActuals(plannedDays, openingActuals);
+  const fines = applyOpeningActuals(plannedFines, openingActuals);
   const outletIds = [...new Set(days.flatMap(d => d.outletId ? [d.outletId] : []))];
   const [rates, recaps] = await Promise.all([
     db.outlet.findMany({ where: { id: { in: outletIds } }, select: { id: true, dailyRate: true } }),
@@ -45,7 +50,6 @@ export async function loadPortalPayEstimate(db: PrismaClient, employee: Employee
     const row = recaps.find(r => r.outletId === d.outletId && +r.date === +d.date);
     return row ? [[d.date.toISOString().slice(0, 10), row.totalGross]] : [];
   }));
-  try {
     return { from, to: today, value: estimatePortalPay(employee, days.map(d => ({ ...d, outletDailyRate: d.outletDailyRate || rates.find(r => r.id === d.outletId)?.dailyRate || null })), coworkers, paid, ledger, fines, sales,
       settlements.reduce((n, r) => n + settlementLeft(r), 0), asOf), error: null };
   } catch (e) {

@@ -2,7 +2,8 @@ import { posProductTotals } from "@/lib/pos-product-totals";
 import { hasAction } from "@/lib/permission-actions";
 import { sameOrigin } from "@/lib/request-origin";
 import { boundedJsonText, RequestBodyError } from "@/lib/request-body";
-import { InputError, saveOutletOperation, saveOutletClosure } from "@/lib/outlet-operation-write";
+import { InputError, saveOutletOperation } from "@/lib/outlet-operation-write";
+import { hasOutletWorkSchedule } from "@/lib/outlet-schedule-data";
 import { salesAmounts } from "@/lib/daily-sales";
 import { SaleError } from "@/lib/sale-input";
 import { revalidatePath } from "next/cache";
@@ -38,10 +39,14 @@ export async function GET(request: Request) {
     });
   if (!outlet || !outlet.active || outlet.closed)
     return json({ error: "Outlet tidak aktif atau tidak ditemukan." }, 404);
-  const entry = await db.outletOperation.findUnique({
-    where: { outletId_date: { outletId, date } },
-  });
-  const selected = [entry?.crewId].filter((id): id is string => !!id);
+  const where = { outletId_date: { outletId, date } };
+  const [entry, dailyStatus, scheduled] = await Promise.all([
+    db.outletOperation.findUnique({ where }),
+    db.outletDailyStatus.findUnique({ where, select: { closed: true } }),
+    hasOutletWorkSchedule(db, outletId, date),
+  ]);
+  const workSchedules = await db.schedule.findMany({ where: { outletId, date, status: { in: ["KERJA", "OPENINGAN"] } }, select: { employeeId: true, status: true } });
+  const selected = [entry?.crewId, entry?.openingCrewId].filter((id): id is string => !!id);
   const employees = await db.employee.findMany({
     where: { OR: [{ active: true }, { id: { in: selected } }] },
     orderBy: { fullName: "asc" },
@@ -49,7 +54,7 @@ export async function GET(request: Request) {
       id: true,
       fullName: true,
       employeeCode: true,
-      isTrainee: true,
+        isTrainee: true,
       active: true,
       position: true,
       department: true,
@@ -86,19 +91,13 @@ export async function GET(request: Request) {
     if (key) live[key] += row.total;
   }
 
-  const dailyStatus = await db.outletDailyStatus.findUnique({
-    where: { outletId_date: { outletId, date } },
-  });
   const productGroups = entry ? await db.saleLine.groupBy({ by: ["productName", "customization"], where: { sale: { operationId: entry.id } }, _sum: { quantity: true } }) : [];
   return json({
     liveProductTotals: posProductTotals(productGroups.map(line => ({ productName: line.productName, quantity: line._sum.quantity || 0, customization: line.customization }))),
-    dailyStatus: dailyStatus
-      ? {
-          closed: dailyStatus.closed,
-          notes: dailyStatus.notes,
-          version: dailyStatus.updatedAt.toISOString(),
-        }
-      : null,
+    recordedClosed: dailyStatus?.closed ?? false,
+    openingScheduled: workSchedules.some(day => day.status === "OPENINGAN"),
+    openingCrewIds: workSchedules.map(day => day.employeeId),
+    scheduled,
     liveSales: ledger.length ? live : null,
     dailyRate: outlet.dailyRate,
     outletName: outlet.name,
@@ -108,6 +107,9 @@ export async function GET(request: Request) {
           salesSource: entry.salesSource,
           version: entry.updatedAt.toISOString(),
           crewId: entry.crewId,
+          isOpening: entry.isOpening,
+          openingCrewId: entry.openingCrewId,
+          openingCrewLabel: employees.find(employee => employee.id === entry.openingCrewId)?.employeeCode?.trim() || entry.openingCrewName,
           crewLabel:
             employees.find((employee) => employee.id === entry.crewId)?.employeeCode?.trim() ||
             entry.crewName,
@@ -135,6 +137,7 @@ export async function GET(request: Request) {
         id: employee.id,
         name: employee.employeeCode?.trim() || (employee.isTrainee ? employee.fullName + " [Training]" : "Kode belum diisi"),
         active: employee.active,
+        isTrainee: employee.isTrainee,
       }))
       .sort((a, b) => a.name.localeCompare(b.name, "id-ID", { numeric: true })),
   });
@@ -156,14 +159,38 @@ export async function POST(request: Request) {
     }
     if (!body || typeof body !== "object" || Array.isArray(body))
       throw new InputError("Data tidak valid.");
-    if (body.action === "daily-status") {
-      if (!hasAction(user, "monitoring-outlet", "edit"))
-        return json({ error: "Izin edit status outlet diperlukan." }, 403);
-      await saveOutletClosure(body, user.id);
-    } else
-      await saveOutletOperation(body, user.id, undefined, {
-        createOnly: !hasAction(user, "monitoring-outlet", "edit"),
-      });
+    if (body.action === "daily-status")
+      return json(
+        { error: "Status operasional mengikuti jadwal outlet. Muat ulang halaman." },
+        409,
+      );
+    await saveOutletOperation(body, user.id, undefined, {
+      createOnly: !hasAction(user, "monitoring-outlet", "edit"),
+      requireWorkSchedule: true,
+    });
+  } catch (error) {
+    if (error instanceof RequestBodyError)
+      return Response.json({ error: error.message }, { status: error.status });
+    if (error instanceof SaleError) return json({ error: error.message }, 409);
+    if (error instanceof BonusSyncError) return json({ error: error.message }, 409);
+    if (error instanceof InputError) return json({ error: error.message }, error.status);
+    const code = error instanceof Error && "code" in error ? String(error.code) : "";
+    console.error(
+      JSON.stringify({
+        event: "outlet_operation_save_failed",
+        code: /^P\d{4}$/.test(code) ? code : "UNKNOWN",
+      }),
+    );
+    if (code === "P2024" || code === "P2028")
+      return json(
+        { error: "Proses simpan melewati batas waktu server. Coba simpan kembali." },
+        503,
+      );
+    if (code === "P2034")
+      return json({ error: "Rekap sedang diproses bersamaan. Coba simpan kembali." }, 409);
+    return json({ error: "Server gagal menyimpan rekap. Coba kembali beberapa saat lagi." }, 500);
+  }
+  try {
     for (const path of [
       "/bonus",
       "/payroll",
@@ -174,13 +201,8 @@ export async function POST(request: Request) {
       "/finance/laporan-akuntansi",
     ])
       revalidatePath(path);
-    return json({ success: "Rekap operasional berhasil disimpan." });
-  } catch (error) {
-    if (error instanceof RequestBodyError)
-      return Response.json({ error: error.message }, { status: error.status });
-    if (error instanceof SaleError) return json({ error: error.message }, 409);
-    if (error instanceof BonusSyncError) return json({ error: error.message }, 409);
-    if (error instanceof InputError) return json({ error: error.message }, error.status);
-    return json({ error: "Rekap belum tersimpan. Periksa koneksi dan coba kembali." }, 500);
+  } catch {
+    console.error(JSON.stringify({ event: "outlet_operation_revalidation_failed" }));
   }
+  return json({ success: "Rekap operasional berhasil disimpan." });
 }

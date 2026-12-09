@@ -20,6 +20,7 @@ model Employee {
   settlementReviews SettlementReview[]
   outletCrewRecords OutletOperation[] @relation("OperationCrew")
   outletTrainingRecords OutletOperation[] @relation("OperationTraining")
+  outletOpeningRecords OutletOperation[] @relation("OperationOpeningCrew")
   loginAccount      User?
   payrolls          Payroll[]
   moneyEntries      MoneyEntry[]
@@ -423,6 +424,10 @@ model AccessRole {
 }
 
 model OutletOperation {
+  isOpening Boolean @default(false)
+  openingCrewId String?
+  openingCrew Employee? @relation("OperationOpeningCrew", fields: [openingCrewId], references: [id], onDelete: Restrict)
+  openingCrewName String?
   posExpenses PosExpense[]
   sales SaleTransaction[]
   salesDecisions SalesDecision[]
@@ -469,6 +474,7 @@ model OutletOperation {
   @@unique([outletId, date])
   @@index([date])
   @@map("outlet_operations")
+  @@index([openingCrewId])
 }
 
 model PosExpense {

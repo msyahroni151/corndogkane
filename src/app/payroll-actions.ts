@@ -12,6 +12,7 @@ import { hasAction } from "@/lib/permission-actions";
 import { attendanceSummary } from "@/lib/attendance";
 import { payrollLines, payrollWageRows } from "@/lib/payroll";
 import { normalizePayrollDay } from "@/lib/payroll-source";
+import { applyOpeningActuals, loadOpeningActuals, OpeningActualError } from "@/lib/opening-payroll";
 import { settlementLeft, validateSettlementPayments, SETTLEMENT_PENDING_START } from "@/lib/settlements";
 import { validateLedger } from "@/lib/money";
 import { revalidatePath } from "next/cache";
@@ -25,7 +26,7 @@ function invalid(message: string): never {
 function fail(e: unknown): FormState {
   return {
     error:
-      e instanceof Error && e.name === "PayrollValidation"
+      e instanceof Error && (e.name === "PayrollValidation" || e instanceof OpeningActualError)
         ? e.message
         : "Payroll belum tersimpan. Periksa koneksi dan coba lagi.",
   };
@@ -85,7 +86,7 @@ async function sources(
   startDate: Date,
   endDate: Date,
 ) {
-  const [days, ledger, paid, fines, settlements] = await Promise.all([
+  const [plannedDays, ledger, paid, plannedFines, settlements] = await Promise.all([
     tx.schedule.findMany({
       where: { date: { gte: startDate, lte: endDate } },
       include: { attendance: true, portalCaptures: latenessReviewsSelect },
@@ -104,6 +105,9 @@ async function sources(
       orderBy: { id: "asc" },
     }),
   ]);
+  const openingActuals = await loadOpeningActuals(tx, employeeId, endDate, [...new Set(plannedFines.flatMap(day => day.outletId ? [day.outletId] : []))]);
+  const days = applyOpeningActuals(plannedDays, openingActuals);
+  const fines = applyOpeningActuals(plannedFines, openingActuals);
   const relevant = days.filter(
     (d) => d.employeeId === employeeId || ["CREW_GUDANG", "LEADER_SHIFT"].includes(d.role),
   );
@@ -139,6 +143,7 @@ async function sources(
         paid: paid.map((p) => [p.id, p.lateDeduction]),
         fines: fines.map(normalizePayrollDay),
         ...(settlements.length ? { settlements } : {}),
+        ...(openingActuals.length ? { openingActuals } : {}),
       }),
     )
     .digest("hex");
@@ -320,7 +325,8 @@ export async function createPayroll(
             loans,
             canEditAttendance: hasAction(user, "absensi", "edit"),
             hrReferences: source.fines.flatMap(day => {
-              const notes = latenessReference(day.portalCaptures, day.attendance?.lateFineWaiver);
+              const actualNote = day.actualOpening && day.date >= startDate ? (day.actualOpening.assigned ? "Penempatan aktual mengikuti rekap Admin Operasional Malam. Upah tetap dihitung dari absensi HR." : "Tidak tercatat sebagai crew aktual pada rekap Openingan admin; upah Openingan tidak dibebankan ke crew rencana ini.") : "";
+              const notes = [actualNote, latenessReference(day.portalCaptures, day.attendance?.lateFineWaiver)].filter(Boolean).join(" ");
               if (!notes || (day.date < startDate && !attendanceSummary(day, day.attendance).lateMinutes)) return [];
               return [{ date: displayDate(day.date), outlet: day.outletName || day.location || "—", notes }];
             }),

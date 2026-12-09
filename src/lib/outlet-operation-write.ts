@@ -46,6 +46,8 @@ export async function saveOutletOperation(
   const outletId = str("outletId"),
     crewId = str("crewId"),
     trainingCrewName = str("trainingCrewName") || null;
+  if (Object.hasOwn(body, "isOpening") && typeof body.isOpening !== "boolean")
+    throw new InputError("Penanda Openingan tidak valid.");
   if (body.trainingCrewName != null && typeof body.trainingCrewName !== "string")
     throw new InputError("Nama crew training tidak valid.");
   if (trainingCrewName && trainingCrewName.length > 100)
@@ -94,6 +96,30 @@ export async function saveOutletOperation(
     });
     if (createOnly && existing)
       throw new InputError("Rekap outlet dan tanggal ini sudah ada.", 409);
+    const openingRequired = options.requireWorkSchedule && !!(await tx.schedule.findFirst({ where: { outletId, date, status: "OPENINGAN" }, select: { id: true } }));
+    if (openingRequired && body.isOpening !== true)
+      throw new InputError("Checkbox Openingan wajib dicentang karena jadwal HR adalah Openingan.");
+    const isOpening = Object.hasOwn(body, "isOpening") ? body.isOpening === true : (existing?.isOpening ?? false);
+    const openingCrewId = isOpening ? (Object.hasOwn(body, "openingCrewId") ? str("openingCrewId") : existing?.openingCrewId || "") : null;
+    let openingCrewName: string | null = null;
+    const plannedOpeningCrew = isOpening || existing?.isOpening
+      ? await tx.schedule.findMany({ where: { outletId, date, role: { not: "CREW_GUDANG" } }, select: { employeeId: true } }) : [];
+    const actualCrewIds = [...new Set([crewId, openingCrewId, existing?.crewId, existing?.openingCrewId, ...plannedOpeningCrew.map(day => day.employeeId)].filter((id): id is string => !!id))].sort();
+    if (isOpening || existing?.isOpening)
+      for (const id of actualCrewIds) await tx.$executeRaw`SELECT id FROM employees WHERE id=${id} FOR UPDATE`;
+    if (isOpening) {
+      if (!openingCrewId || openingCrewId === crewId) throw new InputError("Pilih crew kedua Openingan yang berbeda dari crew pertama.");
+      const crews = await tx.employee.findMany({ where: { id: { in: [crewId, openingCrewId] } } });
+      if (crews.length !== 2 || crews.some(crew => crew.isTrainee || !canRecordOutletCrew(crew)))
+        throw new InputError("Openingan memerlukan dua crew karyawan aktif yang terdaftar.");
+      openingCrewName = crews.find(crew => crew.id === openingCrewId)!.fullName;
+      const conflicting = await tx.outletOperation.findFirst({ where: { isOpening: true, date, ...(existing ? { id: { not: existing.id } } : {}), OR: [{ crewId: { in: [crewId, openingCrewId] } }, { openingCrewId: { in: [crewId, openingCrewId] } }] }, select: { outletName: true } });
+      if (conflicting) throw new InputError(`Crew sudah tercatat menjaga Openingan di ${conflicting.outletName} pada tanggal ini. Periksa rekap aktual agar upah tidak terhitung ganda.`);
+    }
+    if ((isOpening || existing?.isOpening) && (!existing || existing.isOpening !== isOpening || existing.crewId !== crewId || existing.openingCrewId !== openingCrewId)) {
+      const paidOpening = await tx.payroll.findFirst({ where: { employeeId: { in: actualCrewIds }, status: "PAID", startDate: { lte: date }, endDate: { gte: date } }, select: { id: true } });
+      if (paidOpening) throw new InputError("Crew atau penanda Openingan tidak dapat diubah karena tanggal ini sudah termasuk payroll yang dibayar.");
+    }
     if (reviseManualCsv && !existing)
       throw new InputError("Rekap yang akan direvisi sudah tidak tersedia.", 409);
     if ((existing?.updatedAt.toISOString() || null) !== (body.version ?? null))
@@ -180,7 +206,8 @@ export async function saveOutletOperation(
       existing &&
       existing.bonusAmount == null &&
       existing.totalGross === totalGross &&
-      existing.crewId === crewId;
+      existing.crewId === crewId &&
+      existing.isOpening === isOpening && existing.openingCrewId === openingCrewId;
     const bonusAmount = legacyFinancialsUnchanged ? null : outletBonus(totalGross, bonusDailyRate);
     // A create-only import has no existing day or committed sales ledger to reconcile.
     const hasLedger = createOnly
@@ -220,6 +247,9 @@ export async function saveOutletOperation(
       : null;
     const manualChanged = JSON.stringify(previousManual) !== JSON.stringify(manualSales);
     const data = {
+      isOpening,
+      openingCrewId,
+      openingCrewName,
       bonusAmount: hasLedger ? (existing?.bonusAmount ?? null) : bonusAmount,
       bonusDailyRate,
       doughUsed: Object.hasOwn(body, "doughUsed") ? doughUsed : (existing?.doughUsed ?? null),
@@ -308,7 +338,7 @@ export async function saveOutletOperation(
     }
   };
   if (transaction) await write(transaction);
-  else await getPrisma().$transaction(write);
+  else await getPrisma().$transaction(write, { timeout: 20000 });
 }
 
 /** Daily status writes share the sales lock, so a closure cannot race a transaction. */
