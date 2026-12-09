@@ -40,6 +40,8 @@ export type OperationalEntry = {
   shopeefood: number;
 };
 export type OperationalLoad = {
+  /** Kept for the legacy status form; current operational status follows HR schedules. */
+  dailyStatus?: { closed: boolean; notes: string; version: string } | null;
   openingScheduled?: boolean;
   openingCrewIds?: string[];
   liveProductTotals?: ReturnType<typeof posProductTotals>;
