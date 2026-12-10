@@ -2,6 +2,7 @@ import SearchForm from "next/form";
 import { ProductionPlanForm, ProductionPlanStatus } from "@/components/production-plan-forms";
 import { ProductionRemainders } from "@/components/production-remainders";
 import { RecipeManagement } from "@/components/recipe-management";
+import { canDeleteProductionRecipe } from "@/lib/production-recipe-access";
 import type { RecipeCostItem } from "@/lib/recipe-cost";
 import { NavigationLink } from "@/components/navigation-link";
 import Link from "next/link";
@@ -36,7 +37,7 @@ export default async function Page({
     plan?: string;
   }>;
 }) {
-  await requireAccess("produksi-gudang");
+  const actor = await requireAccess("produksi-gudang");
   const query = await searchParams,
     today = todayWib(),
     tab = ["catat", "sisa", "resep", "riwayat", "rencana", "pemakaian"].includes(query.tab || "")
@@ -527,6 +528,7 @@ export default async function Page({
       ) : tab === "resep" ? (
         <RecipeManagement
           production
+          canDeleteProduction={canDeleteProductionRecipe(actor)}
           q={typeof query.q === "string" ? query.q.slice(0, 150) : ""}
           kind={["SUB", "FINISHED"].includes(query.recipeKind || "") ? query.recipeKind : ""}
           items={recipeItems.map(

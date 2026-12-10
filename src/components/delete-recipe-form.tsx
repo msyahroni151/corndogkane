@@ -28,11 +28,10 @@ export function DeleteRecipeForm({
       <input type="hidden" name="version" value={version} />
       <input type="hidden" name="scope" value={production ? "production" : "sale"} />
       <p>
-        Hapus komposisi resep <strong>{name}</strong>?
+        {production ? "Hapus data hasil produksi dan resep" : "Hapus komposisi resep"} <strong>{name}</strong>?
       </p>
       <p className="text-sm text-slate-500">
-        Barang, bahan, stok, dan riwayat transaksi tetap tersimpan. Status resep akan menjadi Belum
-        diatur dan bisa diisi kembali melalui Atur Resep.
+        {production ? "Data hasil produksi akan hilang dari daftar dan master barang. Penghapusan ditolak jika barang masih terkait stok, transaksi, rencana produksi, atau resep lain." : "Barang, bahan, stok, dan riwayat transaksi tetap tersimpan. Status resep akan menjadi Belum diatur dan bisa diisi kembali melalui Atur Resep."}
       </p>
       {state.error && (
         <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">

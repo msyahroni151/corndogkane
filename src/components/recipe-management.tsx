@@ -11,11 +11,13 @@ export function RecipeManagement({
   q = "",
   kind = "",
   production = false,
+  canDeleteProduction = false,
 }: {
   items: RecipeCostItem[];
   q?: string;
   kind?: string;
   production?: boolean;
+  canDeleteProduction?: boolean;
 }) {
   const outputs = items.filter((i) =>
       (production ? ["SUB", "FINISHED"] : ["PRODUCT"]).includes(i.kind),
@@ -177,7 +179,7 @@ export function RecipeManagement({
                         <FormDialog title={"Atur Resep · " + output.name} trigger="Atur Resep" wide>
                           <RecipeForm output={output} items={items} production={production} />
                         </FormDialog>
-                        {output.recipe.length > 0 && (
+                        {(production ? canDeleteProduction : output.recipe.length > 0) && (
                           <FormDialog title="Hapus Resep" trigger="Delete" danger>
                             <DeleteRecipeForm
                               id={output.id}

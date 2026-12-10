@@ -6,7 +6,7 @@ import {
   passwordMaxLength,
   passwordPattern,
 } from "@/lib/password-policy";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useCloseFormDialog } from "@/components/form-dialog";
 import { notifySuccess } from "@/components/notification-toasts";
@@ -57,12 +57,25 @@ export function AccessRoleForm({
 }) {
   const { state, action, pending, close } = useSettingsAction(saveAccessRole);
   const owner = values?.systemKey === "OWNER";
+  const formRef = useRef<HTMLFormElement>(null);
+  const selectAllRef = useRef<HTMLInputElement>(null);
+  const [allSelected, setAllSelected] = useState(!!owner);
+  const selectableChecks = () => Array.from(formRef.current?.querySelectorAll<HTMLInputElement>('input[type="checkbox"][name="permission"],input[type="checkbox"][name="permissionAction"]') || []).filter(input => !input.matches(":disabled"));
+  const syncSelection = useCallback(() => {
+    const inputs = Array.from(formRef.current?.querySelectorAll<HTMLInputElement>('input[type="checkbox"][name="permission"],input[type="checkbox"][name="permissionAction"]') || []).filter(input => !input.matches(":disabled"));
+    const checked = inputs.filter(input => input.checked).length;
+    setAllSelected(inputs.length ? checked === inputs.length : !!owner);
+    if (selectAllRef.current) selectAllRef.current.indeterminate = checked > 0 && checked < inputs.length;
+  }, [owner]);
+  useEffect(() => { syncSelection(); }, [syncSelection]);
   return (
     <form
+      ref={formRef}
+      onChange={event => { if (event.target instanceof HTMLInputElement && event.target.type === "checkbox") syncSelection(); }}
       action={action}
       onReset={(event) => event.preventDefault()}
       aria-busy={pending}
-      className="p-6"
+      className="min-w-0 p-6"
     >
       {values && (
         <>
@@ -70,7 +83,7 @@ export function AccessRoleForm({
           <input type="hidden" name="version" value={values.version} />
         </>
       )}
-      <fieldset disabled={pending} className="space-y-5">
+      <fieldset disabled={pending} className="min-w-0 space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="field">
             Nama role *
@@ -106,8 +119,15 @@ export function AccessRoleForm({
             defaultValue={values?.description || ""}
           />
         </label>
-        <fieldset>
+        <fieldset className="min-w-0">
           <legend className="text-sm font-semibold">Hak akses menu</legend>
+          <label className="my-3 flex cursor-pointer items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-900">
+            <input ref={selectAllRef} type="checkbox" className="h-4 w-4 accent-emerald-700" checked={allSelected} disabled={pending || owner} onChange={event => {
+              for (const input of selectableChecks()) input.checked = event.target.checked;
+              syncSelection();
+            }} />
+            Pilih Semua · menu dan aksi
+          </label>
           <p className="mb-3 mt-1 text-xs leading-5 text-slate-500">
             Menu yang dipilih dapat dibuka dan datanya dapat dikelola. Akses Role &amp; Akun Login
             mengikuti batas hak akses akun Anda. Akun Owner hanya dapat dikelola Owner.

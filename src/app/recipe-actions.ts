@@ -4,6 +4,7 @@ import { requireAccess } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
 import { saveRecipeDefinition, deleteRecipeDefinition } from "@/lib/recipe-settings";
 import type { FormState } from "@/lib/form-state";
+import { deleteProductionRecipeOutput } from "@/lib/production-recipe-delete";
 export async function saveRecipe(_: FormState, form: FormData): Promise<FormState> {
   await requireAccess(
     form.get("scope") === "production" ? "produksi-gudang" : "setting-menu",
@@ -23,14 +24,15 @@ export async function saveRecipe(_: FormState, form: FormData): Promise<FormStat
 }
 
 export async function deleteRecipe(_: FormState, form: FormData): Promise<FormState> {
-  await requireAccess(
+  const actor = await requireAccess(
     form.get("scope") === "production" ? "produksi-gudang" : "setting-menu",
     "delete",
   );
   const production = form.get("scope") === "production";
   await requireAccess(production ? "produksi-gudang" : "setting-menu");
   try {
-    await deleteRecipeDefinition(
+    if (production) await deleteProductionRecipeOutput(getPrisma(), actor, String(form.get("id") || "").trim(), String(form.get("version") || "").trim());
+    else await deleteRecipeDefinition(
       getPrisma(),
       String(form.get("id") || "").trim(),
       String(form.get("version") || "").trim(),
@@ -53,5 +55,5 @@ export async function deleteRecipe(_: FormState, form: FormData): Promise<FormSt
     "/menu-utama/dashboard",
   ])
     revalidatePath(path);
-  return { success: "Komposisi resep berhasil dihapus. Barang dan stok tetap tersimpan." };
+  return { success: production ? "Data hasil produksi dan resepnya berhasil dihapus dari daftar." : "Komposisi resep berhasil dihapus. Barang dan stok tetap tersimpan." };
 }
