@@ -96,6 +96,8 @@ export function rolePermissions(role: {
     .filter(
       (item) =>
         flags[item.key] === true ||
+        (item.key === "retur-pembeli" && flags[item.key] === undefined &&
+          (flags["pos"] === true || role.name?.trim().toUpperCase() === "ADMIN OPERASIONAL MALAM")) ||
         (item.key === "dashboard-inventory" &&
           flags[item.key] === undefined &&
           flags["barang-masuk"] === true &&

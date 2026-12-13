@@ -35,6 +35,23 @@ const nextConfig: NextConfig = {
   cacheComponents: false,
   experimental: { cpus: 2 },
   partialPrefetching: false,
+  webpack(config) {
+    // Keep the local webpack fallback consistent with the Tailwind Turbopack build.
+    const inject = (rules: unknown[]) => {
+      for (const rule of rules) {
+        if (!rule || typeof rule !== "object") continue;
+        const entry = rule as { oneOf?: unknown[]; rules?: unknown[]; use?: unknown[] };
+        if (entry.oneOf) inject(entry.oneOf);
+        if (entry.rules) inject(entry.rules);
+        if (Array.isArray(entry.use) && entry.use.some(loader =>
+          !!loader && typeof loader === "object" && "loader" in loader && String(loader.loader).includes("postcss-loader"))) {
+          entry.use.push({ loader: "@tailwindcss/turbopack", options: { base: process.cwd() + "/src" } });
+        }
+      }
+    };
+    inject(config.module.rules);
+    return config;
+  },
   turbopack: {
     rules: {
       "*.css": {

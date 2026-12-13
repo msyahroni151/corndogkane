@@ -3,7 +3,7 @@ import { requireAccess } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
 import { getPrisma } from "@/lib/db";
 import { portalIdentity } from "@/lib/portal-access";
-import { portalLeaveDates, leaveKinds } from "@/lib/employee-portal";
+import { portalLeaveDates } from "@/lib/employee-portal";
 import { allocateBusinessId } from "@/lib/business-id";
 import { todayWib } from "@/lib/placements";
 import type { FormState } from "@/lib/form-state";
@@ -60,8 +60,10 @@ export async function requestPortalLeave(_: FormState, f: FormData): Promise<For
     const key = keyOf(f),
       kind = get(f, "kind"),
       reason = get(f, "reason");
-    if (!Object.hasOwn(leaveKinds, kind) || reason.length < 5 || reason.length > 2000)
-      throw Error("Pilih jenis dan isi alasan antara 5 dan 2000 karakter.");
+    if (!["CUTI", "IZIN"].includes(kind))
+      throw Error("Pilih jenis pengajuan Cuti atau Izin.");
+    if (reason.length < 5 || reason.length > 2000)
+      throw Error("Isi alasan antara 5 dan 2000 karakter.");
     const { from, to } = portalLeaveDates(get(f, "startDate"), get(f, "endDate"));
     await getPrisma().$transaction(async (tx) => {
       await tx.$executeRaw`SELECT id FROM employees WHERE id=${employee.id} FOR UPDATE`;

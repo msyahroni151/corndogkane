@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { allocateSaleOrderNumber } from "@/lib/sale-order-number";
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
 import { SaleError, type SaleInput } from "@/lib/sale-input";
 import { refreshDailySales, salesAmounts } from "@/lib/daily-sales";
@@ -139,6 +140,7 @@ export async function postSale(
         });
       const sale = await tx.saleTransaction.create({
         data: {
+          orderNumber: await allocateSaleOrderNumber(tx, outlet, input.date),
           postingKey: input.key,
           requestHash,
           operationId: day.id,
@@ -267,6 +269,7 @@ export async function postSale(
   });
   return {
     id: sale.id,
+    orderNumber: sale.orderNumber || sale.id,
     dateISO: sale.createdAt.toISOString(),
     outletId: sale.outletId,
     outlet: sale.outlet.name,
@@ -280,7 +283,7 @@ export async function postSale(
     received: sale.received,
     preview: false,
     stockPending: sale.lines.filter((l) => !l.stockApplied && l.pendingReason !== "NOT_TRACKED").length,
-    items: sale.lines.map((l) => ({
+    items: sale.lines.filter(l => l.quantity > 0).map((l) => ({
       name: l.productName,
       quantity: l.quantity,
       price: l.unitPrice,

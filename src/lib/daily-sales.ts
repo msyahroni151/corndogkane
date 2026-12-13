@@ -105,9 +105,9 @@ export async function refreshDailySales(
     : choice === "MANUAL" && manual
       ? "MANUAL"
       : day._count.sales
-        ? posGross && additionalGross
+        ? groups.some(g => g.source === "POS") && groups.some(g => g.source !== "POS")
           ? "POS_MANUAL_ADD"
-          : posGross
+          : groups.some(g => g.source === "POS")
             ? "POS"
             : "MANUAL_ADD"
         : "MANUAL";

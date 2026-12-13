@@ -1,4 +1,8 @@
 import Link from "next/link";
+import { PosHistoryPagination } from "@/components/pos-history-pagination";
+import { randomUUID } from "node:crypto";
+import { FormDialog } from "@/components/form-dialog";
+import { SaleReturnForm, CopyOrderNumber } from "@/components/sale-return-forms";
 import { requireAccess } from "@/lib/auth";
 import { hasPermission } from "@/lib/permissions";
 import { hasAction } from "@/lib/permission-actions";
@@ -16,7 +20,7 @@ import { cookies } from "next/headers";
 import { posOutletCookie } from "@/lib/pos-outlet-preference";
 import { customizationLabels, readStoredCustomization } from "@/lib/pos-customization";
 
-export default async function OrderHistoryPage({ searchParams }: { searchParams: Promise<{ date?: string; status?: string; page?: string }> }) {
+export default async function OrderHistoryPage({ searchParams }: { searchParams: Promise<{ date?: string; status?: string; page?: string; size?: string }> }) {
   const user = await requireAccess("pos");
   const query = await searchParams;
   const draft = query.status === "draft";
@@ -52,16 +56,18 @@ export default async function OrderHistoryPage({ searchParams }: { searchParams:
   const expenseTotal = operations.reduce((sum, row) => sum + (row.expenseAmount || 0), 0);
   const outletCount = new Set([...operations.map(row => row.outletId), ...saleOutlets.map(row => row.outletId)]).size;
   const openingCash = outletCount * 100000;
-  const pages = Math.max(1, Math.ceil(count / 20));
+  const size = [5,10,15,25,50,100].includes(Number(query.size)) ? Number(query.size) : 5;
+  const pages = Math.max(1, Math.ceil(count / size));
   const page = Math.min(pages, Math.max(1, Number.isSafeInteger(Number(query.page)) ? Number(query.page) : 1));
   const productGroups = details ? await db.saleLine.groupBy({ by: ["productName", "customization"], where: { sale: where }, _sum: { quantity: true } }) : [];
   const productTotals = posProductTotals(productGroups.map(line => ({ productName: line.productName, quantity: line._sum.quantity || 0, customization: line.customization })));
-  const sales = draft || details ? [] : await db.saleTransaction.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 20, skip: (page - 1) * 20, select: {
-    id: true, createdAt: true, cashierName: true, crewName: true, method: true, total: true, received: true,
+  const sales = draft || details ? [] : await db.saleTransaction.findMany({ where, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: size, skip: (page - 1) * size, select: {
+    id: true, orderNumber: true, refundedTotal: true, returns: { select: { id: true, status: true } }, createdAt: true, cashierName: true, crewName: true, method: true, total: true, received: true,
     outlet: { select: { name: true } }, lines: { select: { id: true, productName: true, quantity: true, unitPrice: true, total: true, customization: true }, orderBy: { id: "asc" } },
   } });
   const href = (view: "completed" | "details" | "draft", n = 1) => {
     const params = new URLSearchParams();
+    if (size !== 5) params.set("size",String(size));
     if (query.date && !invalidDate) params.set("date", date);
     if (view !== "completed") params.set("status", view);
     if (n > 1) params.set("page", String(n));
@@ -80,18 +86,17 @@ export default async function OrderHistoryPage({ searchParams }: { searchParams:
       <p className="text-xs text-slate-500">{outlet.name} · {count} pesanan · {user.permissions.includes("monitoring-outlet") ? "Seluruh kasir di outlet ini" : "Transaksi Anda"} · Total dari seluruh halaman pada tanggal pilihan.</p>
       <section aria-label="Daftar transaksi selesai" className="panel overflow-hidden">
         <div className="overflow-x-auto"><table aria-label="Riwayat transaksi" className="pos-history-table w-full text-left text-sm">
-          <thead><tr>{["Pesanan / Waktu", "Kasir", "Pembayaran", "Total", "Rincian"].map(title => <th key={title} scope="col">{title}</th>)}</tr></thead>
+          <thead><tr>{["ID Pesanan / Waktu", "Kasir", "Pembayaran", "Total", "Rincian", "Aksi"].map(title => <th key={title} scope="col">{title}</th>)}</tr></thead>
           <tbody>{sales.map(sale => <tr key={sale.id}>
-            <td><span className="pos-history-order-id">{sale.id}</span><span className="mt-1 block text-xs text-slate-500">{sale.createdAt.toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} WIB <span className="ml-1 text-emerald-700">· Selesai</span></span></td>
+            <td><span className="pos-history-order-id">{sale.orderNumber || sale.id}</span><CopyOrderNumber value={sale.orderNumber || sale.id}/><span className="mt-1 block text-xs text-slate-500">{sale.createdAt.toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} WIB <span className="ml-1 text-emerald-700">· {sale.total === 0 && sale.refundedTotal > 0 ? "Diretur seluruhnya" : sale.refundedTotal > 0 ? "Retur sebagian" : "Selesai"}</span></span></td>
             <td className="pos-history-cashier-cell">{sale.cashierName}</td>
             <td>{sale.method}</td>
-            <td className="whitespace-nowrap font-bold text-emerald-900">{rupiah(sale.total)}</td>
+            <td className="whitespace-nowrap font-bold text-emerald-900">{rupiah(sale.total)}{sale.refundedTotal > 0 && <small className="block font-normal text-amber-800">Retur: {rupiah(sale.refundedTotal)}</small>}</td>
             <td><details className="pos-history-order-details"><summary>Rincian pesanan</summary><div className="pos-history-order-items"><ul>{sale.lines.map(line => <li key={line.id}><span>{line.quantity} × {line.productName}<small>{rupiah(line.unitPrice)} / item</small>{customizationLabels(readStoredCustomization(line.customization)).map(label => <small key={label}>{label}</small>)}</span><strong>{rupiah(line.total)}</strong></li>)}</ul><p>Crew: {sale.crewName}<br />Diterima: {rupiah(sale.received)}{sale.method === "TUNAI" && <><br />Kembalian: {rupiah(Math.max(0, sale.received - sale.total))}</>}</p></div></details></td>
-          </tr>)}</tbody>
-        </table></div>
+          <td>{sale.total > 0 && !sale.returns.some(r => r.status === "PENDING") && hasAction(user,"pos","create") && <FormDialog title="Ajukan retur pesanan" trigger="Retur" wide><SaleReturnForm saleId={sale.id} orderNumber={sale.orderNumber || sale.id} requestKey={randomUUID()} lines={sale.lines.filter(l => l.quantity > 0).map(l => ({id:l.id,name:[l.productName,...customizationLabels(readStoredCustomization(l.customization))].join(" · "),quantity:l.quantity,price:l.unitPrice}))}/></FormDialog>}{sale.returns.length > 0 && <Link className="mt-2 block text-xs text-emerald-700 underline" href={"/retur-pembeli?q="+encodeURIComponent(sale.orderNumber || sale.id)}>{sale.returns.some(r => r.status === "PENDING") ? "Menunggu admin" : "Lihat retur"}</Link>}</td></tr>)}</tbody>
+        </table></div><PosHistoryPagination page={page} size={size} total={count}/>
         {!sales.length && <div className="grid justify-items-center gap-3 px-5 py-12 text-center text-slate-500"><UiIcon name="receipt" size={30} /><p>Belum ada transaksi selesai di {outlet.name} pada tanggal ini.</p><Link href="/pos" className="button-secondary mt-2">Buka POS Kasir</Link></div>}
       </section>
-      {pages > 1 && <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500"><span>Halaman {page} dari {pages} · {count} pesanan</span><div className="flex gap-2">{page > 1 && <Link className="button-secondary" href={href("completed", page - 1)}>Sebelumnya</Link>}{page < pages && <Link className="button-secondary" href={href("completed", page + 1)}>Berikutnya</Link>}</div></div>}
-    </>}
+      </>}
   </div>;
 }

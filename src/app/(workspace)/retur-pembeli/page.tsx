@@ -1,6 +1,31 @@
+import Link from "next/link";
+import { customizationLabels, readStoredCustomization } from "@/lib/pos-customization";
+import SearchForm from "next/form";
+import { randomUUID } from "node:crypto";
 import { requireAccess } from "@/lib/auth";
-import { PosReturnsPreview } from "@/components/pos-returns-preview";
-export default async function ReturnsPage() {
-  await requireAccess("retur-pembeli");
-  return <PosReturnsPreview />;
+import { getPrisma } from "@/lib/db";
+import { canReviewSaleReturns, saleReturnStatus } from "@/lib/sale-returns";
+import { rupiah } from "@/lib/money";
+import { SortableTable } from "@/components/sortable-table";
+import { SaleReturnForm, SaleReturnDecision, CopyOrderNumber } from "@/components/sale-return-forms";
+import { FormDialog } from "@/components/form-dialog";
+export default async function ReturnsPage({searchParams}:{searchParams:Promise<{q?:string;status?:string}>}) {
+ const actor=await requireAccess("retur-pembeli"),db=getPrisma(),query=await searchParams;
+ const q=(query.q||"").trim().slice(0,100),reviewer=canReviewSaleReturns(actor);
+ const scope=reviewer?{}:{OR:[{createdById:actor.id},{crewId:actor.employeeId||"NONE"}]};
+ const sale=q?await db.saleTransaction.findFirst({where:{source:"POS",AND:[scope,{OR:[{orderNumber:q.toUpperCase()},{id:q}]}]},include:{outlet:{select:{name:true}},lines:{orderBy:{id:"asc"}},returns:{where:{status:"PENDING"},select:{id:true}}}}):null;
+ const where={...(reviewer?{}:{requestedById:actor.id}),...(q?{sale:{OR:[{orderNumber:q.toUpperCase()},{id:q}]}}:{}),...(["PENDING","APPROVED","REJECTED"].includes(query.status||"")?{status:query.status}:{})};
+ const requests=await db.saleReturn.findMany({where,orderBy:{createdAt:"desc"},take:500,include:{sale:{select:{orderNumber:true,outlet:{select:{name:true}},method:true}},requestedBy:{select:{name:true}},reviewedBy:{select:{name:true}},lines:true}});
+ return <div className="space-y-5">
+  <section className="panel flex flex-wrap items-center justify-between gap-5 p-5"><div><h2 className="text-lg font-bold">Retur Pembeli</h2><p className="mt-1 text-sm text-slate-500">{reviewer?"Cari ID pesanan untuk memeriksa pengajuan dan memberi keputusan retur.":"Lihat pengajuan retur dan keputusan admin untuk pesanan Anda."}</p></div><SearchForm action="/retur-pembeli" className="flex flex-wrap items-end gap-2"><label className="field text-xs">ID pesanan<input name="q" defaultValue={q} placeholder="Contoh: PSN-00123" maxLength={100}/></label><button className="button-primary">Cari pesanan</button>{q&&<Link href="/retur-pembeli" className="button-secondary">Reset</Link>}</SearchForm></section>
+  {q&&!sale&&<p role="status" className="panel p-5 text-sm text-slate-500">Pesanan tidak ditemukan atau tidak dapat diakses. ID dapat dicari tanpa mengganti tanggal.</p>}
+  {sale&&<section className="panel space-y-4 p-5"><div className="flex flex-wrap justify-between gap-4"><div><h3 className="font-bold">{sale.orderNumber||sale.id}</h3><CopyOrderNumber value={sale.orderNumber||sale.id}/><p className="mt-2 text-sm text-slate-500">{sale.outlet.name} · {sale.createdAt.toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})} WIB · {sale.method}</p></div><div className="text-right text-sm"><p>Nilai awal: {rupiah(sale.total+sale.refundedTotal)}</p><p>Retur disetujui: {rupiah(sale.refundedTotal)}</p><p className="font-bold">Sisa transaksi: {rupiah(sale.total)}</p></div></div>
+   <ul className="divide-y divide-slate-100">{sale.lines.map(l=><li key={l.id} className="flex justify-between gap-3 py-2 text-sm"><span>{l.productName} · tersisa {l.quantity} dari {l.originalQuantity??l.quantity} item</span><strong>{rupiah(l.total)}</strong></li>)}</ul>
+   {reviewer&&sale.total>0&&!sale.returns.length&&<FormDialog title="Ajukan retur pesanan" trigger="Ajukan retur" wide><SaleReturnForm saleId={sale.id} orderNumber={sale.orderNumber||sale.id} requestKey={randomUUID()} lines={sale.lines.filter(l=>l.quantity>0).map(l=>({id:l.id,name:[l.productName,...customizationLabels(readStoredCustomization(l.customization))].join(" · "),quantity:l.quantity,price:l.unitPrice}))}/></FormDialog>}
+   {!reviewer&&sale.total>0&&!sale.returns.length&&<p className="text-xs text-slate-500">Untuk pengajuan baru, gunakan tombol Retur pada Riwayat Pesanan.</p>}
+   {!!sale.returns.length&&<p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">Pengajuan {sale.returns[0].id} sedang menunggu keputusan admin.</p>}
+  </section>}
+  <nav className="flex flex-wrap gap-2" aria-label="Status retur">{[["","Semua"],["PENDING","Menunggu admin"],["APPROVED","Disetujui"],["REJECTED","Ditolak"]].map(([key,label])=><Link key={key} href={"/retur-pembeli?"+new URLSearchParams({...(q?{q}:{}),...(key?{status:key}:{})})} className={(query.status||"")===key?"button-primary":"button-secondary"}>{label}</Link>)}</nav>
+  <section className="panel overflow-x-auto"><SortableTable className="w-full min-w-[850px] text-left text-sm"><thead><tr>{["Pengajuan / ID pesanan","Outlet / Pembayaran","Item retur","Nominal","Status / Keputusan"].map(h=><th key={h} className="p-4">{h}</th>)}</tr></thead><tbody>{requests.map(r=><tr key={r.id} className="border-t border-slate-100"><td className="p-4 align-top"><strong>{r.id}</strong><Link className="mt-1 block text-emerald-700 underline" href={"/retur-pembeli?q="+encodeURIComponent(r.sale.orderNumber||r.saleId)}>{r.sale.orderNumber||r.saleId}</Link><small className="mt-2 block text-slate-500">{r.requestedBy.name}<br/>{r.createdAt.toLocaleString("id-ID",{timeZone:"Asia/Jakarta"})} WIB</small></td><td className="p-4 align-top">{r.sale.outlet.name}<small className="block text-slate-500">{r.sale.method}</small></td><td className="max-w-xs p-4 align-top"><ul>{r.lines.map(l=><li key={l.id}>{l.quantity} × {l.productName}</li>)}</ul><p className="mt-2 text-xs text-slate-500">Alasan: {r.reason}</p></td><td className="whitespace-nowrap p-4 align-top font-bold">{rupiah(r.amount)}</td><td className="p-4 align-top"><span className={`rounded-lg px-2 py-1 text-xs ${r.status==="PENDING"?"bg-amber-50 text-amber-900":r.status==="APPROVED"?"bg-emerald-50 text-emerald-900":"bg-red-50 text-red-800"}`}>{saleReturnStatus[r.status]||r.status}</span>{r.decisionNotes&&<p className="mt-3 text-xs">{r.reviewedBy?.name}: {r.decisionNotes}</p>}{reviewer&&r.status==="PENDING"&&<div className="mt-3"><FormDialog title={`Keputusan retur · ${r.id}`} trigger="Periksa pengajuan" wide><div className="space-y-4 p-5"><p>{r.sale.orderNumber||r.saleId} · {r.reason}</p><ul>{r.lines.map(l=><li key={l.id}>{l.quantity} × {l.productName} · {rupiah(l.amount)}</li>)}</ul><SaleReturnDecision id={r.id} amount={r.amount}/></div></FormDialog></div>}</td></tr>)}</tbody></SortableTable>{!requests.length&&<p className="p-10 text-center text-sm text-slate-500">Belum ada pengajuan retur yang sesuai.</p>}{requests.length===500&&<p className="p-4 text-xs text-slate-500">Menampilkan 500 pengajuan terbaru. Gunakan ID pesanan untuk mencari pengajuan tertentu.</p>}</section>
+ </div>;
 }

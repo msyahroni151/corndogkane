@@ -66,7 +66,7 @@ export function ReceiptPaper({
       <hr />
       {row("Tanggal", receiptDate(data.dateISO, s.dateFormat))}
       {s.showCashier && row("Kasir", data.cashier)}
-      <p className="receipt-small">No. {data.id}</p>
+      <p className="receipt-small">No. {data.orderNumber || data.id}</p>
       {s.showCustomer && data.customer && row("Pelanggan", data.customer)}
       {data.cancelled && <p className="receipt-preview-mark">TRANSAKSI DIBATALKAN</p>}
       <hr />

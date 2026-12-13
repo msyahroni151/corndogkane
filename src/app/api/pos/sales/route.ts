@@ -75,6 +75,7 @@ export async function GET(request: Request) {
     {
       receipt: {
         id: sale.id,
+        orderNumber: sale.orderNumber || sale.id,
         dateISO: sale.createdAt.toISOString(),
         outletId: sale.outletId,
         outlet: sale.outlet.name,
@@ -88,7 +89,7 @@ export async function GET(request: Request) {
         received: sale.received,
         preview: false,
         stockPending: sale.lines.filter((l) => !l.stockApplied && l.pendingReason !== "NOT_TRACKED").length,
-        items: sale.lines.map((l) => ({
+        items: sale.lines.filter(l => l.quantity > 0).map((l) => ({
           name: l.productName,
           quantity: l.quantity,
           price: l.unitPrice,

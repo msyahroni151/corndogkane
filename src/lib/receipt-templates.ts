@@ -51,6 +51,7 @@ export type ReceiptData = {
   outletAddress?: string | null;
   qrisImageUrl?: string;
   id: string;
+  orderNumber?: string;
   dateISO: string;
   outlet: string;
   cashier: string;

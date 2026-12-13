@@ -1,0 +1,9 @@
+"use client";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useTransition } from "react";
+export function PosHistoryPagination({page,size,total}:{page:number;size:number;total:number}){
+ const router=useRouter(),params=useSearchParams(),[pending,startTransition]=useTransition(),pages=Math.max(1,Math.ceil(total/size));
+ const navigate=(next:number,nextSize=size)=>{const q=new URLSearchParams(params.toString());q.set("size",String(nextSize));if(next>1)q.set("page",String(next));else q.delete("page");startTransition(()=>router.push("/pos/riwayat?"+q,{scroll:false}));};
+ const numbers=Array.from(new Set([1,page-1,page,page+1,pages].filter(n=>n>=1&&n<=pages))).sort((a,b)=>a-b);
+ return <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 px-5 py-4 text-xs text-slate-500" aria-busy={pending}><label className="flex items-center gap-2">Baris per halaman<select aria-label="Baris per halaman" value={size} disabled={pending} onChange={e=>navigate(1,Number(e.target.value))} className="rounded-lg border border-slate-200 bg-white px-3 py-2">{[5,10,15,25,50,100].map(n=><option key={n} value={n}>{n}</option>)}</select><span>{total?(page-1)*size+1:0}–{Math.min(page*size,total)} dari {total} data</span></label><div className="flex items-center gap-1"><button aria-label="Halaman sebelumnya" className="button-secondary" disabled={pending||page===1} onClick={()=>navigate(page-1)}>‹</button>{numbers.map(n=><button key={n} aria-label={`Halaman ${n}`} aria-current={n===page?"page":undefined} disabled={pending} className={n===page?"button-primary":"button-secondary"} onClick={()=>navigate(n)}>{n}</button>)}<button aria-label="Halaman berikutnya" className="button-secondary" disabled={pending||page===pages} onClick={()=>navigate(page+1)}>›</button></div></div>;
+}

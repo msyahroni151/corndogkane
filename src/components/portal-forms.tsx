@@ -81,8 +81,6 @@ export function PortalLeaveForm({ requestKey, today }: { requestKey: string; tod
         <select name="kind">
           <option value="CUTI">Cuti</option>
           <option value="IZIN">Izin</option>
-          <option value="LIBUR">Permintaan libur</option>
-          <option value="SAKIT">Sakit</option>
         </select>
       </label>
       <div className="grid gap-4 sm:grid-cols-2">

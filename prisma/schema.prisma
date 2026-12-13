@@ -55,6 +55,8 @@ model Employee {
 }
 
 model User {
+  requestedSaleReturns SaleReturn[] @relation("SaleReturnRequester")
+  reviewedSaleReturns SaleReturn[] @relation("SaleReturnReviewer")
   posExpenses PosExpense[]
   manualSettlementPayments ManualSettlementPayment[]
   mfaCredential MfaCredential?
@@ -1111,6 +1113,9 @@ model StockReturnReceiptLine {
 }
 
 model SaleTransaction {
+ orderNumber String? @unique
+ refundedTotal Int @default(0)
+ returns SaleReturn[]
  cashierName String
  crewName String
  id String @id @default(cuid())
@@ -1139,6 +1144,8 @@ model SaleTransaction {
  @@map("sale_transactions")
 }
 model SaleLine {
+ originalQuantity Int?
+ returnLines SaleReturnLine[]
  customization Json?
  id String @id @default(cuid())
  saleId String
@@ -1156,6 +1163,42 @@ model SaleLine {
  @@index([productId])
  @@map("sale_lines")
 }
+model SaleReturn {
+ id String @id
+ requestKey String @unique
+ requestHash String
+ saleId String
+ sale SaleTransaction @relation(fields:[saleId],references:[id],onDelete:Restrict)
+ status String @default("PENDING")
+ reason String @db.VarChar(2000)
+ amount Int
+ requestedById String
+ requestedBy User @relation("SaleReturnRequester",fields:[requestedById],references:[id],onDelete:Restrict)
+ reviewedById String?
+ reviewedBy User? @relation("SaleReturnReviewer",fields:[reviewedById],references:[id],onDelete:Restrict)
+ decisionNotes String? @db.VarChar(2000)
+ createdAt DateTime @default(now())
+ reviewedAt DateTime?
+ lines SaleReturnLine[]
+ @@index([saleId,status])
+ @@index([status,createdAt])
+ @@map("sale_returns")
+}
+model SaleReturnLine {
+ id String @id @default(cuid())
+ returnId String
+ request SaleReturn @relation(fields:[returnId],references:[id],onDelete:Restrict)
+ saleLineId String
+ saleLine SaleLine @relation(fields:[saleLineId],references:[id],onDelete:Restrict)
+ productName String
+ quantity Int
+ unitPrice Int
+ amount Int
+ @@unique([returnId,saleLineId])
+ @@index([saleLineId])
+ @@map("sale_return_lines")
+}
+
 model SalesDecision {
  id String @id @default(cuid())
  operationId String
