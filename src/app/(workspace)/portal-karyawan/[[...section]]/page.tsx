@@ -1,4 +1,5 @@
 import { captureStatus } from "@/lib/lateness-review";
+import { canPreviewEmployeePortal } from "@/lib/portal-preview-access";
 import "@/components/employee-portal.css";
 import { PortalEstimateCard, PortalPayOverview } from "@/components/portal-pay-overview";
 import { loadPortalPayEstimate } from "@/lib/portal-pay-estimate";
@@ -125,7 +126,7 @@ export default async function Page({
   if (section.length > 1 || (!portalTabs.some((t) => t.key === tab) && tab !== "persetujuan"))
     notFound();
   const canReview = hasPermission(user, "portal-review"),
-    canPreview = user.roleSystemKey === "OWNER";
+    canPreview = canPreviewEmployeePortal(user);
   const reviewingRequests = canReview && !(canPreview && query.employee);
   if (tab === "persetujuan" ? !canReview && !hasPermission(user, "portal-karyawan") : !hasPermission(user, "portal-karyawan"))
     return <div className="panel p-6">Anda tidak memiliki akses ke bagian ini.</div>;

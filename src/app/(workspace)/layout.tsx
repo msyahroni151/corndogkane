@@ -12,6 +12,7 @@ import { SessionExpiry } from "@/components/session-expiry";
 import { SectionNavigation } from "@/components/section-navigation";
 import { WorkspaceHeading } from "@/components/workspace-heading";
 import { Navigation } from "@/components/navigation";
+import { canPreviewEmployeePortal } from "@/lib/portal-preview-access";
 export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const alertCount =
@@ -34,7 +35,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
           </div>
         </div>
         <div className="sidebar-menu-scroll min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
-          <Navigation permissions={user.permissions} canPreviewEmployees={user.roleSystemKey === "OWNER"} />
+          <Navigation permissions={user.permissions} canPreviewEmployees={canPreviewEmployeePortal(user)} />
         </div>
         <div className="sidebar-footer hidden shrink-0 pt-5 lg:block">
           <div className="rounded-2xl bg-[#eff6f1] p-4">
