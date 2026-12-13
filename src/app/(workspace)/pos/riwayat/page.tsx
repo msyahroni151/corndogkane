@@ -85,7 +85,7 @@ export default async function OrderHistoryPage({ searchParams }: { searchParams:
       <PosHistorySummary key={date} totals={{ gross, cash: channelTotal("TUNAI"), qris: channelTotal("QRIS"), shopee: channelTotal("Shopee Food"), grab: channelTotal("Grab Food"), gofood: channelTotal("GoFood"), expenses: expenseTotal, opening: openingCash, outlets: outletCount }} />
       <p className="text-xs text-slate-500">{outlet.name} · {count} pesanan · {user.permissions.includes("monitoring-outlet") ? "Seluruh kasir di outlet ini" : "Transaksi Anda"} · Total dari seluruh halaman pada tanggal pilihan.</p>
       <section aria-label="Daftar transaksi selesai" className="panel overflow-hidden">
-        <div className="overflow-x-auto"><table aria-label="Riwayat transaksi" className="pos-history-table w-full text-left text-sm">
+        <div className="overflow-x-auto"><table aria-label="Riwayat transaksi" className="pos-history-table pos-orders-table w-full text-left text-sm">
           <thead><tr>{["ID Pesanan / Waktu", "Kasir", "Pembayaran", "Total", "Rincian", "Aksi"].map(title => <th key={title} scope="col">{title}</th>)}</tr></thead>
           <tbody>{sales.map(sale => <tr key={sale.id}>
             <td><span className="pos-history-order-id">{sale.orderNumber || sale.id}</span><CopyOrderNumber value={sale.orderNumber || sale.id}/><span className="mt-1 block text-xs text-slate-500">{sale.createdAt.toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })} WIB <span className="ml-1 text-emerald-700">· {sale.total === 0 && sale.refundedTotal > 0 ? "Diretur seluruhnya" : sale.refundedTotal > 0 ? "Retur sebagian" : "Selesai"}</span></span></td>

@@ -1,18 +1,21 @@
-import { normalizeInputUnit, validStockUnit } from "@/lib/stock-units";
+import { normalizeInputUnit } from "@/lib/stock-units";
 import { parseCivilDate } from "@/lib/placements";
 export const receiptMethods = ["TUNAI", "TRANSFER", "HUTANG", "COD"] as const;
 export const receiptUnits = ["PCS", "GRAM", "KG", "ML", "LITER"] as const;
 export const packagingUnits = ["KARTON", "KARUNG", "PACK", "PCS", "POUCH", "IKET", "PILE 5 KG"];
 export type ReceiptLineDraft = {
   key: string;
+  itemId: string;
+  itemVersion: string;
   name: string;
   packCount: string;
   packagingUnit: string;
   quantityPerPack: string;
   inputUnit: string;
   amount: string;
+  pricePerPack: string;
 };
-export type ItemOption = { name: string; packagingUnit: string; baseUnit?: string };
+export type ItemOption = { id: string; version: string; name: string; packagingUnit: string; baseUnit: string; quantityPerPack: string; inputUnit: string };
 export const itemKey = (name: string) => name.trim().replace(/\s+/g, " ").toUpperCase();
 export const quantityLabel = (quantity: number, unit: string) =>
   quantity.toLocaleString("id-ID", { maximumFractionDigits: 3 }) + " " + unit.toLowerCase();
@@ -60,28 +63,13 @@ export function parseGoodsReceipt(form: FormData, today: string) {
     fail("Isi 1 hingga 50 barang per transaksi.");
   const lines = (rawLines as Record<string, unknown>[]).map((row) => {
     if (!row || typeof row !== "object") fail("Data barang tidak valid.");
-    const name = String(row.name || "")
-        .trim()
-        .replace(/\s+/g, " "),
-      packagingUnit = String(row.packagingUnit || "")
-        .trim()
-        .toUpperCase(),
-      inputUnit = normalizeInputUnit(row.inputUnit);
-    if (!name || name.length > 150) fail("Nama barang wajib diisi, maksimal 150 karakter.");
-    if (!packagingUnit || packagingUnit.length > 40)
-      fail("Satuan kemasan wajib diisi, maksimal 40 karakter.");
-    if (!validStockUnit(inputUnit)) fail("Satuan isi kemasan tidak valid.");
+    const itemId = String(row.itemId || "").trim(), itemVersion = String(row.itemVersion || "");
+    if (!itemId || itemId.length > 100 || !/^\d{4}-\d{2}-\d{2}T[0-9:.]+Z$/.test(itemVersion))
+      fail("Pilih barang dari master Stok & Inventori yang tersedia.");
     const packCount = decimal(row.packCount),
-      quantityPerPack = decimal(row.quantityPerPack),
-      amount = money(row.amount),
-      normalized = normalizedQuantity(packCount, quantityPerPack, inputUnit);
-    if (
-      !Number.isFinite(normalized.quantity) ||
-      normalized.quantity <= 0 ||
-      normalized.quantity > 1_000_000_000
-    )
-      fail("Total kuantitas barang terlalu besar atau terlalu kecil.");
-    return { name, packagingUnit, inputUnit, packCount, quantityPerPack, amount, ...normalized };
+      pricePerPack = money(row.pricePerPack), amount = Math.round(packCount * pricePerPack);
+    if (!Number.isSafeInteger(amount) || amount > 1_000_000_000) fail("Total harga barang maksimal Rp1 miliar.");
+    return { itemId, itemVersion, packCount, pricePerPack, amount };
   });
   const porterFee = money(get("porterFee") || "0"),
     total = lines.reduce((sum, row) => sum + row.amount, porterFee);

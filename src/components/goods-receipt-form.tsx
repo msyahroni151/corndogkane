@@ -9,13 +9,11 @@ import { createGoodsReceipt } from "@/app/goods-receipt-actions";
 import { useCloseFormDialog } from "@/components/form-dialog";
 
 import { EditableCombobox } from "@/components/editable-combobox";
-import { StockUnitInput } from "@/components/stock-unit-input";
+import Link from "next/link";
 import { LocalInput } from "@/components/local-input";
 
 import {
-  itemKey,
   normalizedQuantity,
-  packagingUnits,
   quantityLabel,
   receiptMethods,
   type ItemOption,
@@ -28,6 +26,7 @@ import type { FormState } from "@/lib/form-state";
 
 const blankLine = (key: string): ReceiptLineDraft => ({
   key,
+  itemId: "", itemVersion: "", pricePerPack: "",
 
   name: "",
 
@@ -131,11 +130,11 @@ export function GoodsReceiptForm({
     !!postingKey &&
     lines.every(
       (row) =>
-        row.name.trim() &&
+        row.itemId && row.itemVersion &&
         row.packagingUnit.trim() &&
         Number(row.packCount) > 0 &&
         Number(row.quantityPerPack) > 0 &&
-        row.amount !== "",
+        row.pricePerPack !== "",
     );
 
   return (
@@ -252,10 +251,8 @@ export function GoodsReceiptForm({
             <span>2</span> Daftar Barang
           </h3>
 
+          {!items.length && <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Belum ada barang gudang aktif. Tambahkan barang dan kemasan pembeliannya di <Link href="/stok-inventory?tab=stock" className="font-semibold underline">Stok & Inventori</Link> terlebih dahulu.</p>}
           {lines.map((row, index) => {
-            const newName = row.name.trim().replace(/\s+/g, " ");
-            const isNewName =
-              newName && !items.some((item) => itemKey(item.name) === itemKey(newName));
             const normalized = normalizedQuantity(
               Number(row.packCount),
 
@@ -270,114 +267,28 @@ export function GoodsReceiptForm({
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="field sm:col-span-2">
-                    Nama Barang *
-                    {items.length ? (
-                      <EditableCombobox
-                        options={[
-                          ...items.map((item) => item.name),
-                          ...(isNewName
-                            ? [{ value: newName, label: `Gunakan nama baru: ${newName}` }]
-                            : []),
-                        ]}
-                        required
-                        maxLength={150}
-                        placeholder="Cari / pilih barang, atau ketik nama baru..."
-                        value={row.name}
-                        onValueChange={(name) => {
-                          const match = items.find((item) => itemKey(item.name) === itemKey(name));
-
-                          update(row.key, {
-                            name,
-
-                            ...(match
-                              ? {
-                                  packagingUnit: match.packagingUnit,
-                                  inputUnit: match.baseUnit || row.inputUnit,
-
-                                  quantityPerPack:
-                                    match.packagingUnit === "PCS" ? "1" : row.quantityPerPack,
-                                }
-                              : {}),
-                          });
-                        }}
-                      />
-                    ) : (
-                      <input
-                        type="text"
-                        required
-                        maxLength={150}
-                        placeholder="Ketik nama barang..."
-                        value={row.name}
-                        onChange={(event) => update(row.key, { name: event.target.value })}
-                      />
-                    )}
-                    <span className="text-xs font-normal text-slate-500">
-                      Ketik nama baru atau pilih bahan mentah yang sudah terdaftar. Saat Barang
-                      Masuk disimpan, batch otomatis tercatat sebagai Bahan Mentah di Stok & Batch.
-                    </span>
+                    Barang dari master gudang *
+                    <EditableCombobox options={items.map(item=>({value:item.id,label:item.name}))} required maxLength={150} placeholder="Cari dan pilih barang Stok & Inventori..." value={row.name} selectedValue={row.itemId}
+                      onValueChange={name=>update(row.key,{...blankLine(row.key),name})}
+                      onOptionSelect={id=>{const item=items.find(option=>option.id===id);if(item)update(row.key,{...blankLine(row.key),itemId:item.id,itemVersion:item.version,name:item.name,packagingUnit:item.packagingUnit,quantityPerPack:item.quantityPerPack,inputUnit:item.inputUnit});}} />
+                    <span className="text-xs font-normal text-slate-500">Kemasan dan konversi otomatis mengikuti master barang gudang.</span>
                   </label>
-
-                  <label className="field">
-                    Jumlah Kemasan *
-                    <input
-                      type="number"
-                      min="0.001"
-                      max="1000000"
-                      step="0.001"
-                      required
-                      value={row.packCount}
-                      onChange={(e) => update(row.key, { packCount: e.target.value })}
-                    />
+                  {row.itemId && !Number(row.quantityPerPack) && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2">Konversi {row.name} belum diatur. Lengkapi kemasan pembeliannya melalui <Link href="/stok-inventory?tab=stock" className="font-semibold underline">Stok & Inventori</Link>, lalu buka ulang form ini.</p>}
+                  <label className="field">Jumlah {row.packagingUnit ? row.packagingUnit.toLowerCase() : "kemasan"} *
+                    <input aria-label={`Jumlah kemasan barang ${index+1}`} type="number" min="0.001" max="1000000" step="0.001" required value={row.packCount} onChange={e=>update(row.key,{packCount:e.target.value,amount:row.pricePerPack===""?"":String(Math.round(Number(e.target.value)*Number(row.pricePerPack)))})}/>
                   </label>
-
-                  <label className="field">
-                    Satuan Kemasan *
-                    <EditableCombobox
-                      options={[...packagingUnits, ...items.map((item) => item.packagingUnit)]}
-                      required
-                      maxLength={40}
-                      placeholder="Karton, pack, karung..."
-                      value={row.packagingUnit}
-                      onValueChange={(value) => update(row.key, { packagingUnit: value })}
-                    />
+                  <label className="field">Harga per {row.packagingUnit ? row.packagingUnit.toLowerCase() : "kemasan"} (Rp) *
+                    <RupiahInput required value={row.pricePerPack} onValueChange={pricePerPack=>update(row.key,{pricePerPack,amount:pricePerPack===""?"":String(Math.round(Number(row.packCount)*Number(pricePerPack)))})}/>
                   </label>
-
-                  <label className="field">
-                    Qty per Kemasan *
-                    <input
-                      type="number"
-                      min="0.001"
-                      max="1000000"
-                      step="0.001"
-                      required
-                      placeholder="Contoh: 500"
-                      value={row.quantityPerPack}
-                      onChange={(e) => update(row.key, { quantityPerPack: e.target.value })}
-                    />
-                  </label>
-
-                  <label className="field">
-                    Satuan Isi *
-                    <StockUnitInput
-                      receipt
-                      value={row.inputUnit}
-                      onChange={(value) => update(row.key, { inputUnit: value })}
-                      units={items.flatMap((item) => (item.baseUnit ? [item.baseUnit] : []))}
-                    />
-                  </label>
-
-                  <label className="field sm:col-span-2">
-                    Harga Total Barang (Rp) *
-                    <RupiahInput
-                      required
-                      value={row.amount}
-                      onValueChange={(amount) => update(row.key, { amount })}
-                    />
-                    <span className="text-xs font-normal text-slate-500">
-                      Total harga untuk seluruh kemasan barang ini.
-                    </span>
-                  </label>
-
+                  <div className="grid gap-3 rounded-xl bg-slate-50 p-4 text-sm sm:col-span-2 sm:grid-cols-3">
+                    <label className="field text-xs">Kemasan<input aria-label={`Kemasan barang ${index+1}`} readOnly value={row.packagingUnit} placeholder="Otomatis dari master"/></label>
+                    <label className="field text-xs">Isi per kemasan<input aria-label={`Isi per kemasan barang ${index+1}`} readOnly value={row.quantityPerPack} placeholder="Otomatis dari master"/></label>
+                    <label className="field text-xs">Satuan isi<input aria-label={`Satuan isi barang ${index+1}`} readOnly value={row.inputUnit} /></label>
+                  </div>
+                  {row.itemId && Number(row.quantityPerPack)>0 && <div className="rounded-xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-emerald-950 sm:col-span-2">
+                    <p>{quantityLabel(Number(row.packCount)||0,row.packagingUnit)} × {quantityLabel(Number(row.quantityPerPack),row.inputUnit)} = <strong>{quantityLabel(normalized.quantity,normalized.baseUnit)}</strong></p>
+                    <p className="mt-1">Total harga: <strong>{rupiah(Number(row.amount)||0)}</strong></p>
+                  </div>}
                   <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
                     <p className="text-xs text-slate-500">
                       Total isi: {quantityLabel(normalized.quantity, normalized.baseUnit)}

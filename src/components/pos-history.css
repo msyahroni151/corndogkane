@@ -49,6 +49,16 @@
 .pos-history-table th:nth-child(3) { width:15%; }
 .pos-history-table th:nth-child(4) { width:16%; }
 .pos-history-table th:last-child { width:20%; }
+.pos-history-table.pos-orders-table { min-width:1000px; }
+.pos-history-table.pos-orders-table th:nth-child(1) { width:25%; }
+.pos-history-table.pos-orders-table th:nth-child(2) { width:20%; }
+.pos-history-table.pos-orders-table th:nth-child(3) { width:13%; }
+.pos-history-table.pos-orders-table th:nth-child(4) { width:14%; }
+.pos-history-table.pos-orders-table th:nth-child(5) { width:17%; }
+.pos-history-table.pos-orders-table th:nth-child(6) { width:11%; }
+.workspace .pos-orders-table td { vertical-align:top; }
+.pos-orders-table .pos-history-order-details summary { white-space:nowrap; }
+.pos-orders-table td:last-child { white-space:nowrap; }
 .pos-history-table tbody tr:hover { background:#fafcfb; }
 .pos-history-order-id { display:block; font-size:11px; color:#4e6c59; }
 .pos-history-cashier-cell { font-size:12px; }

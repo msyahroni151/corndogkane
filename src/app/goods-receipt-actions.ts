@@ -1,10 +1,11 @@
 "use server";
 import { createHash } from "node:crypto";
+import { masterReceiptLine } from "@/lib/purchase-packaging";
 import { revalidatePath } from "next/cache";
 import { requireAccess } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
 import { todayWib, parseCivilDate } from "@/lib/placements";
-import { itemKey, parseGoodsReceipt } from "@/lib/goods-receipts";
+import { parseGoodsReceipt } from "@/lib/goods-receipts";
 import type { FormState } from "@/lib/form-state";
 function invalid(message: string): never {
   const e = new Error(message);
@@ -46,37 +47,13 @@ export async function createGoodsReceipt(_: FormState, form: FormData): Promise<
           : null;
         if (data.supplierId && (!supplier || supplier.kind !== "SUPPLIER"))
           invalid("Supplier tidak ditemukan. Pilih supplier yang terdaftar.");
-        const receiptItems = new Map<string, { id: string; name: string }>();
-        for (const line of [...data.lines].sort((a, b) =>
-          itemKey(a.name).localeCompare(itemKey(b.name)),
-        )) {
-          const key = itemKey(line.name);
-          if (receiptItems.has(key)) continue;
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"inventory-item:" + key}))`;
-          const item = await tx.inventoryItem.upsert({
-            where: { key },
-            update: {},
-            create: {
-              key,
-              name: line.name,
-              kind: "RAW",
-              category: "Persediaan Gudang",
-              packagingUnit: line.packagingUnit,
-              baseUnit: line.baseUnit,
-            },
-          });
-          if (item.kind !== "RAW")
-            invalid(
-              `Nama "${item.name}" sudah terdaftar dengan jenis lain. Ketik nama khusus untuk bahan mentah.`,
-            );
-          if (!item.active)
-            invalid(
-              "Barang " +
-                item.name +
-                " berada di Sampah. Kembalikan melalui Stok & Inventori terlebih dahulu.",
-            );
-          receiptItems.set(key, item);
-        }
+        const masters = await tx.inventoryItem.findMany({where:{id:{in:data.lines.map(line=>line.itemId)}}});
+        const resolvedLines = data.lines.map(line => {
+          const master = masters.find(item=>item.id===line.itemId);
+          if(!master) invalid("Barang tidak ditemukan. Pilih barang dari master Stok & Inventori.");
+          try { return masterReceiptLine(master, line); }
+          catch(error) { return invalid(error instanceof Error ? error.message : "Konversi barang tidak valid."); }
+        });
         const receipt = await tx.goodsReceipt.create({
           data: {
             postingKey: data.postingKey,
@@ -91,17 +68,7 @@ export async function createGoodsReceipt(_: FormState, form: FormData): Promise<
             notes: data.notes || null,
             createdById: user.id,
             lines: {
-              create: data.lines.map((line) => ({
-                itemId: receiptItems.get(itemKey(line.name))!.id,
-                itemName: receiptItems.get(itemKey(line.name))!.name,
-                packCount: line.packCount,
-                packagingUnit: line.packagingUnit,
-                quantityPerPack: line.quantityPerPack,
-                inputUnit: line.inputUnit,
-                quantity: line.quantity,
-                baseUnit: line.baseUnit,
-                amount: line.amount,
-              })),
+              create: resolvedLines,
             },
           },
           include: { lines: true },

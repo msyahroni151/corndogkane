@@ -23,7 +23,8 @@ import {
   type SubProductOption,
   type RemainderBatchOption,
 } from "@/lib/inventory";
-import { quantityLabel } from "@/lib/goods-receipts";
+import { quantityLabel, normalizedQuantity, packagingUnits } from "@/lib/goods-receipts";
+import { EditableCombobox } from "@/components/editable-combobox";
 import { rupiah } from "@/lib/money";
 import type { FormState } from "@/lib/form-state";
 type Action = (state: FormState, form: FormData) => Promise<FormState>;
@@ -384,7 +385,10 @@ export function InventoryCatalogForm({
         ? "/stok-inventory?tab=stock"
         : "/setting-menu?tab=" + (kind === "PRODUCT" ? "produk" : "subproduk"),
     ),
-    [unit, setUnit] = useState(initial?.baseUnit || "PCS");
+    [unit, setUnit] = useState(initial?.baseUnit || "PCS"),
+    [purchasePack, setPurchasePack] = useState(initial?.packagingUnit || ""),
+    [purchaseQuantity, setPurchaseQuantity] = useState(initial?.purchaseQuantityPerPack || ""),
+    [purchaseUnit, setPurchaseUnit] = useState(initial?.purchaseInputUnit || initial?.baseUnit || "PCS");
   return (
     <Form action={action} pending={pending}>
       <input type="hidden" name="id" value={initial?.id || ""} />
@@ -441,8 +445,18 @@ export function InventoryCatalogForm({
         )}
         <label className="field">
           Satuan Acuan *
-          <StockUnitInput name="baseUnit" value={unit} onChange={setUnit} units={units} />
+          <StockUnitInput name="baseUnit" value={unit} onChange={next=>{setUnit(next);setPurchaseUnit(next);}} units={units} />
         </label>
+        {warehouse && <section className="space-y-4 rounded-xl border border-emerald-100 bg-emerald-50/40 p-4 sm:col-span-2">
+          <div><h3 className="text-sm font-semibold">Kemasan pembelian</h3><p className="mt-1 text-xs leading-5 text-slate-500">Atur satu kali agar Barang Masuk otomatis memakai kemasan dan konversi ini. Contoh minyak: 1 karton berisi 12 liter, setara 12.000 ml.</p></div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <label className="field">Kemasan<EditableCombobox name="packagingUnit" options={packagingUnits} value={purchasePack} onValueChange={setPurchasePack} maxLength={40} placeholder="Contoh: KARTON"/></label>
+            <label className="field">Isi per kemasan<input name="purchaseQuantityPerPack" type="number" min="0.001" max="1000000" step="0.001" value={purchaseQuantity} onChange={e=>setPurchaseQuantity(e.target.value)} placeholder="Contoh: 12"/></label>
+            <label className="field">Satuan isi<StockUnitInput name="purchaseInputUnit" receipt value={purchaseUnit} onChange={setPurchaseUnit} units={[unit]}/></label>
+          </div>
+          {Number(purchaseQuantity)>0 && purchasePack && <p className="rounded-lg bg-white p-3 text-sm text-emerald-900">1 {purchasePack.toLowerCase()} = {quantityLabel(Number(purchaseQuantity),purchaseUnit)} = <strong>{quantityLabel(normalizedQuantity(1,Number(purchaseQuantity),purchaseUnit).quantity,normalizedQuantity(1,Number(purchaseQuantity),purchaseUnit).baseUnit)}</strong></p>}
+          <p className="text-xs text-slate-500">Kosongkan isi per kemasan jika belum diketahui. Barang belum dapat diterima melalui Barang Masuk sampai konversinya diatur.</p>
+        </section>}
         <label className="field">
           Alert Stok Minimum
           <input

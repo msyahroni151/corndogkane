@@ -3,6 +3,7 @@ import { registerProductionRemainder, consumeRemainder } from "@/lib/production-
 import { runInventoryItemLifecycle } from "@/lib/inventory-item-lifecycle";
 import { normalizeStockUnit, validStockUnit } from "@/lib/stock-units";
 import { createHash } from "node:crypto";
+import { purchasePackaging } from "@/lib/purchase-packaging";
 import { revalidatePath } from "next/cache";
 import { requireAccess } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
@@ -76,6 +77,7 @@ export async function saveInventoryItem(_: FormState, form: FormData): Promise<F
   void user;
   const get = (key: string) => String(form.get(key) || "").trim();
   let minimumStock: number, sellingPrice: number, standardCost: number;
+  let purchaseSettings: ReturnType<typeof purchasePackaging> | null = null;
   const name = get("name").replace(/\s+/g, " "),
     key = itemKey(name),
     kind = get("kind"),
@@ -94,6 +96,7 @@ export async function saveInventoryItem(_: FormState, form: FormData): Promise<F
     if (category.length > 100 || emoji.length > 20)
       throw Error("Kategori maksimal 100 karakter dan emoji maksimal 20 karakter.");
     minimumStock = inventoryNumber(get("minimumStock") || "0", true);
+    if(get("catalogScope") === "warehouse") purchaseSettings=purchasePackaging(get("packagingUnit"),get("purchaseQuantityPerPack"),get("purchaseInputUnit"),baseUnit);
     const money = (value: string) => {
       if (!/^\d{1,10}$/.test(value) || Number(value) > 1_000_000_000)
         throw Error("Harga harus rupiah bulat antara 0 dan 1 miliar.");
@@ -180,13 +183,14 @@ export async function saveInventoryItem(_: FormState, form: FormData): Promise<F
           emoji,
           sellingPrice,
           standardCost,
+          ...(purchaseSettings || {}),
           ...(photo ? { photo } : {}),
           ...(get("catalogScope") !== "warehouse" && get("removePhoto") === "true"
             ? { photo: null }
             : {}),
         };
         if (current) await tx.inventoryItem.update({ where: { id: current.id }, data });
-        else await tx.inventoryItem.create({ data: { ...data, packagingUnit: baseUnit } });
+        else await tx.inventoryItem.create({ data: { ...data, packagingUnit: purchaseSettings?.packagingUnit || baseUnit } });
       },
       { timeout: 20000 },
     );

@@ -202,6 +202,9 @@ export default async function InventoryWorkspace({
       : [],
   );
   const draft = (item: (typeof items)[number]): CatalogDraft => ({
+    packagingUnit: item.packagingUnit,
+    purchaseQuantityPerPack: item.purchaseQuantityPerPack?.toString() || "",
+    purchaseInputUnit: item.purchaseInputUnit || item.baseUnit,
     id: item.id,
     version: item.updatedAt.toISOString(),
     name: item.name,
@@ -400,6 +403,9 @@ export default async function InventoryWorkspace({
     <div className="ml-auto flex flex-wrap justify-end gap-2">
       {tab === "stock" && (
         <>
+          <FormDialog title="Tambah Barang Gudang" trigger="+ Tambah Barang Gudang">
+            <InventoryCatalogForm kind={stage} warehouse ingredients={ingredients} units={savedUnits} />
+          </FormDialog>
           <InventorySyncButton />
           <FormDialog title="Catat Koreksi Stok" trigger="Catat Koreksi">
             <InventoryAdjustmentForm batches={batchOptions} today={today} />

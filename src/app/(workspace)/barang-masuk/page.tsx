@@ -8,7 +8,7 @@ import { getPrisma } from "@/lib/db";
 import { displayDate, parseCivilDate, todayWib } from "@/lib/placements";
 
 import { quantityLabel } from "@/lib/goods-receipts";
-import { warehouseResetKind } from "@/lib/inventory";
+import { warehouseKinds } from "@/lib/inventory";
 
 import { rupiah } from "@/lib/money";
 
@@ -99,26 +99,11 @@ export default async function Page({
       orderBy: { name: "asc" },
     }),
 
-    db.inventoryOperation
-      .findFirst({
-        where: { kind: warehouseResetKind },
-        orderBy: { createdAt: "desc" },
-        select: { createdAt: true },
-      })
-      .then((reset) =>
-        db.inventoryItem.findMany({
-          where: {
-            active: true,
-            kind: "RAW",
-            lines: {
-              some: reset ? { receipt: { createdAt: { gte: reset.createdAt } } } : {},
-            },
-          },
-          select: { name: true, packagingUnit: true, baseUnit: true },
-          orderBy: { name: "asc" },
-        }),
-      ),
-
+    db.inventoryItem.findMany({
+      where: {active:true,kind:{in:[...warehouseKinds]}},
+      select:{id:true,name:true,packagingUnit:true,baseUnit:true,purchaseQuantityPerPack:true,purchaseInputUnit:true,updatedAt:true},
+      orderBy:{name:"asc"},
+    }).then(rows=>rows.map(item=>({id:item.id,name:item.name,packagingUnit:item.packagingUnit,baseUnit:item.baseUnit,quantityPerPack:item.purchaseQuantityPerPack?.toString()||"",inputUnit:item.purchaseInputUnit||item.baseUnit,version:item.updatedAt.toISOString()}))),
     valid
       ? db.goodsReceipt.findMany({
           where,

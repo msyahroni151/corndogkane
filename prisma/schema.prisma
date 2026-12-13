@@ -687,6 +687,8 @@ model AssetEvent {
 }
 
 model InventoryItem {
+  purchaseQuantityPerPack Decimal? @db.Decimal(18,3)
+  purchaseInputUnit String? @db.VarChar(24)
   warehouseItemId String?
   warehouseItem InventoryItem? @relation("OutletWarehouseItem", fields: [warehouseItemId], references: [id], onDelete: Restrict)
   outletItems InventoryItem[] @relation("OutletWarehouseItem")

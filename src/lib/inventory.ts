@@ -93,6 +93,9 @@ export type BatchOption = {
 };
 export type RecipeDraft = { ingredientId: string; quantity: string; baseUnit: string };
 export type CatalogDraft = {
+  packagingUnit?: string;
+  purchaseQuantityPerPack?: string;
+  purchaseInputUnit?: string;
   id?: string;
   version?: string;
   name: string;
