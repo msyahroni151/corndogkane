@@ -17,11 +17,11 @@ import {
   employeePortalMenu,
   activeMainMenu,
 } from "@/lib/navigation";
-export function Navigation({ permissions }: { permissions: string[] }) {
+export function Navigation({ permissions, canPreviewEmployees = false }: { permissions: string[]; canPreviewEmployees?: boolean }) {
   const pathname = usePathname();
   const query = useSearchParams();
   const previewEmployee =
-    pathname.startsWith("/portal-karyawan") && permissions.includes("role")
+    pathname.startsWith("/portal-karyawan") && canPreviewEmployees
       ? query.get("employee")
       : null;
   const active = activeMainMenu(pathname);
@@ -77,8 +77,7 @@ export function Navigation({ permissions }: { permissions: string[] }) {
               ...item,
               href:
                 previewEmployee &&
-                item.href.startsWith("/portal-karyawan") &&
-                item.href !== "/portal-karyawan/persetujuan"
+                item.href.startsWith("/portal-karyawan")
                   ? item.href + "?employee=" + encodeURIComponent(previewEmployee)
                   : item.href,
               activeHref: item.href,

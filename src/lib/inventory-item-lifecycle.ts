@@ -8,6 +8,7 @@ export const lifecycleCounts = {
   outletStocks: true,
   outletStockEvents: true,
   outletStockOrderLines: true,
+  outletItems: true,
   recipe: true,
 } as const;
 export function permanentDeletionReason(counts: {
@@ -17,6 +18,7 @@ export function permanentDeletionReason(counts: {
   outletStocks: number;
   outletStockEvents: number;
   outletStockOrderLines: number;
+  outletItems?: number;
 }) {
   if (
     counts.batches ||
@@ -26,6 +28,7 @@ export function permanentDeletionReason(counts: {
     counts.outletStockOrderLines
   )
     return "Bahan memiliki stok atau riwayat transaksi. Tetap simpan di Sampah agar riwayat tidak hilang.";
+  if (counts.outletItems) return "Barang masih dihubungkan ke Master Barang Outlet. Lepaskan hubungannya sebelum menghapus permanen.";
   if (counts.usedIn)
     return "Bahan masih digunakan dalam resep lain. Lepaskan dari resep tersebut sebelum menghapus permanen.";
   return "";

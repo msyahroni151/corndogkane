@@ -128,12 +128,14 @@ export async function saveInventoryItem(_: FormState, form: FormData): Promise<F
         const current = get("id")
           ? await tx.inventoryItem.findUnique({ where: { id: get("id") } })
           : null;
+        if (current?.kind === "OUTLET") invalid("Gunakan Master Barang Outlet untuk mengubah barang outlet.");
         if (get("id") && (!current || current.updatedAt.toISOString() !== get("version")))
           invalid("Data barang sudah berubah. Tutup form dan muat ulang sebelum mengedit.");
         if (
           current &&
           current.baseUnit !== baseUnit &&
-          ((await tx.outletStock.count({ where: { itemId: current.id } })) > 0 ||
+          ((await tx.inventoryItem.count({where: {warehouseItemId: current.id}})) > 0 ||
+            (await tx.outletStock.count({ where: { itemId: current.id } })) > 0 ||
             (await tx.outletStockOrderLine.count({ where: { itemId: current.id } })) > 0)
         )
           invalid(

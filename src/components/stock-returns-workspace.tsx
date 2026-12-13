@@ -52,7 +52,7 @@ export async function StockReturnsWorkspace({
       orderBy: { name: "asc" },
     }),
     db.outletStock.findMany({
-      where: { quantity: { gt: 0 }, item: { kind: { in: ["RAW", "SUB", "FINISHED"] } } },
+      where: { quantity: { gt: 0 }, item: { OR: [{kind: {in: ["RAW", "SUB", "FINISHED"]}}, {kind: "OUTLET", warehouseItemId: {not: null}}] } },
       include: { item: { select: { name: true, active: true, baseUnit: true } } },
     }),
     db.stockReturn.findMany({

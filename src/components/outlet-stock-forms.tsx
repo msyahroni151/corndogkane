@@ -8,7 +8,7 @@ import { quantityLabel } from "@/lib/goods-receipts";
 import type { FormState } from "@/lib/form-state";
 export type OutletStockOptions = {
   outlets: { id: string; name: string }[];
-  items: { id: string; name: string; kind?: string; unit: string; warehouse: number }[];
+  items: { id: string; name: string; kind?: string; unit: string; warehouse: number; requestable?: boolean }[];
   balances: { outletId: string; itemId: string; quantity: number; version: number }[];
 };
 function StockForm({
@@ -113,7 +113,7 @@ export function OutletRequestForm({
                 onChange={(e) => patch(row.key, { itemId: e.target.value, quantity: "" })}
               >
                 <option value="">Pilih barang stok outlet...</option>
-                {options.items.map((i) => (
+                {options.items.filter(i => i.requestable !== false).map((i) => (
                   <option key={i.id} value={i.id}>
                     {i.name} ({i.unit.toLowerCase()})
                     {i.kind ? " · " + warehouseKindNames[i.kind] : ""}

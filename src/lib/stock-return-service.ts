@@ -33,7 +33,7 @@ export async function runReturnCommand(db: PrismaClient, actorId: string, comman
                 },
               })
             : null;
-          if (!item || !balance || !["RAW", "SUB", "FINISHED"].includes(item.kind))
+          if (!item || !balance || !["OUTLET", "RAW", "SUB", "FINISHED"].includes(item.kind) || (item.kind === "OUTLET" && !item.warehouseItemId))
             throw new StockError("Pilih barang gudang dengan stok outlet dan satuan yang sesuai.");
           if (balance.quantity.lessThan(line.quantity))
             throw new StockError("Jumlah retur melebihi stok outlet saat ini.");
@@ -73,7 +73,7 @@ export async function runReturnCommand(db: PrismaClient, actorId: string, comman
       }
       const record = await tx.stockReturn.findUnique({
         where: { id: command.id },
-        include: { outlet: true, lines: { include: { item: true } } },
+        include: { outlet: true, lines: { include: { item: {include: {warehouseItem: true}} } } },
       });
       if (!record) throw new StockError("Retur tidak ditemukan.");
       if (record.version !== command.version)
@@ -235,9 +235,12 @@ export async function runReturnCommand(db: PrismaClient, actorId: string, comman
         const receivedValue = line.receivedValue.plus(value);
         if (value.isNegative() || receivedValue.greaterThan(1000000000000))
           throw new StockError("Nilai penerimaan tidak valid atau melebihi batas.");
+        const warehouseItem = line.item.kind === "OUTLET" ? line.item.warehouseItem : line.item;
+        if (!warehouseItem?.active || !["RAW", "SUB", "FINISHED"].includes(warehouseItem.kind) || warehouseItem.baseUnit !== line.unit)
+          throw new StockError("Padanan barang gudang tidak tersedia atau satuannya tidak sesuai.");
         const batch = await tx.inventoryBatch.create({
           data: {
-            itemId: line.itemId,
+            itemId: warehouseItem.id,
             productionId: operation.id,
             receivedAt: operation.date,
             baseUnit: line.unit,

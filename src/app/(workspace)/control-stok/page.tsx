@@ -1,3 +1,4 @@
+import { OutletItemMaster } from "@/components/outlet-item-master";
 import { ControlStockTabs } from "@/components/control-stock-tabs";
 import { StockReturnsWorkspace } from "@/components/stock-returns-workspace";
 import Link from "next/link";
@@ -54,7 +55,7 @@ export default async function Page({
 }) {
   await requireAccess("control-stok");
   const query = await searchParams,
-    tab = ["requests", "returns", "history"].includes(query.tab || "") ? query.tab! : "stock",
+    tab = ["master", "requests", "returns", "history"].includes(query.tab || "") ? query.tab! : "stock",
     outletId = typeof query.outlet === "string" ? query.outlet : "",
     db = getPrisma();
   if (tab === "returns")
@@ -74,9 +75,10 @@ export default async function Page({
         orderBy: { name: "asc" },
       }),
       db.inventoryItem.findMany({
-        where: { kind: { in: ["RAW", "SUB", "FINISHED"] } },
+        where: { OR: [{ kind: "OUTLET" }, { outletStocks: { some: {} } }, { outletStockOrderLines: { some: {} } }] },
         include: {
           batches: { select: { baseUnit: true, remainingQuantity: true, remainingValue: true } },
+          warehouseItem: {include: {batches: {select: {baseUnit: true, remainingQuantity: true, remainingValue: true}}}},
         },
         orderBy: { name: "asc" },
       }),
@@ -122,13 +124,13 @@ export default async function Page({
     (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
   );
   const activeOutlets = outlets.filter((o) => o.active && !o.closed && o.area.active),
-    activeItems = items.filter((i) => i.active),
+    activeItems = items.filter((i) => i.active && i.kind === "OUTLET"),
     stockKey = (outlet: string, item: string, unit: string) => JSON.stringify([outlet, item, unit]),
     stockMap = new Map(balances.map((b) => [stockKey(b.outletId, b.itemId, b.unit), b])),
     warehouse = new Map(
       items.map((i) => [
         i.id,
-        i.batches
+        (i.warehouseItem?.batches || i.batches)
           .filter((b) => b.baseUnit === i.baseUnit)
           .reduce((s, b) => s + Number(b.remainingQuantity), 0),
       ]),
@@ -138,7 +140,8 @@ export default async function Page({
     items: activeItems.map((i) => ({
       id: i.id,
       name: i.name,
-      kind: i.kind,
+      kind: i.kind === "OUTLET" ? undefined : i.kind,
+      requestable: !!i.warehouseItem?.active && i.warehouseItem.baseUnit === i.baseUnit,
       unit: i.baseUnit,
       warehouse: warehouse.get(i.id) || 0,
     })),
@@ -166,7 +169,7 @@ export default async function Page({
   const href = (nextTab = tab, patch: Record<string, string> = {}) =>
     "/control-stok?" + new URLSearchParams({ tab: nextTab, outlet: outletId, ...patch });
   const detailItems = selected
-    ? items.filter((i) => i.active || stockMap.has(stockKey(selected.id, i.id, i.baseUnit)))
+    ? items.filter((i) => (i.active && i.kind === "OUTLET") || stockMap.has(stockKey(selected.id, i.id, i.baseUnit)))
     : [];
   const inTransit = (outlet: string, item: string, unit: string) =>
     orders
@@ -241,6 +244,7 @@ export default async function Page({
         fisik. Pemakaian penjualan saat ini dicatat manual; pengurangan otomatis dari POS belum
         terhubung.
       </p>
+      {tab === "master" && <OutletItemMaster items={items.filter(i => i.kind === "OUTLET").map(i => ({id: i.id, name: i.name, category: i.category, unit: i.baseUnit, active: i.active, version: i.updatedAt.toISOString(), warehouseItemId: i.warehouseItemId}))} warehouse={(await db.inventoryItem.findMany({where: {kind: {in: ["RAW", "SUB", "FINISHED"]}, active: true}, orderBy: {name: "asc"}, select: {id: true, name: true, baseUnit: true}})).map(i => ({id: i.id, name: i.name, unit: i.baseUnit}))}/> }
       {tab === "stock" && (
         <>
           {selected ? (
@@ -284,7 +288,7 @@ export default async function Page({
                             {i.name}
                             {!i.active && " (nonaktif)"}
                           </td>
-                          <td className="p-4 text-xs">{warehouseKindNames[i.kind]}</td>
+                          <td className="p-4 text-xs">{i.kind === "OUTLET" ? i.category : warehouseKindNames[i.kind]}</td>
                           <td className="p-4">{i.baseUnit.toLowerCase()}</td>
                           <td className="p-4">
                             {b ? quantityLabel(Number(b.quantity), b.unit) : "—"}
@@ -316,7 +320,7 @@ export default async function Page({
                     {!detailItems.length && (
                       <tr>
                         <td colSpan={9} className="p-10 text-center text-slate-400">
-                          Belum ada barang yang terdaftar.
+                          Belum ada barang outlet. Tambahkan melalui tab Master Barang Outlet.
                         </td>
                       </tr>
                     )}

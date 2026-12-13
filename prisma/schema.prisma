@@ -685,6 +685,9 @@ model AssetEvent {
 }
 
 model InventoryItem {
+  warehouseItemId String?
+  warehouseItem InventoryItem? @relation("OutletWarehouseItem", fields: [warehouseItemId], references: [id], onDelete: Restrict)
+  outletItems InventoryItem[] @relation("OutletWarehouseItem")
   productionPlans ProductionPlan[]
   saleLines SaleLine[]
   returnLines StockReturnLine[]
@@ -712,6 +715,7 @@ model InventoryItem {
   packagingUnit String @default("PCS")
   createdAt DateTime @default(now())
   lines GoodsReceiptLine[]
+  @@index([warehouseItemId])
   @@map("inventory_items")
 }
 model GoodsReceipt {

@@ -24,13 +24,17 @@ export async function runStockCommand(db: PrismaClient, actorId: string, command
           where: {
             id: { in: command.lines.map((l) => l.itemId) },
             active: true,
-            kind: { in: ["RAW", "SUB", "FINISHED"] },
+            kind: "OUTLET",
+            warehouseItemId: {not: null},
           },
+          include: {warehouseItem: true},
         });
         if (items.length !== command.lines.length)
           throw new StockError(
-            "Pilih bahan mentah, setengah jadi, atau bahan jadi aktif yang terdaftar.",
+            "Pilih barang aktif dari Master Barang Outlet yang sudah dihubungkan ke gudang.",
           );
+        if (items.some(i => !i.warehouseItem?.active || !["RAW", "SUB", "FINISHED"].includes(i.warehouseItem.kind) || i.warehouseItem.baseUnit !== i.baseUnit))
+          throw new StockError("Padanan gudang tidak aktif atau satuannya berbeda. Periksa Master Barang Outlet.");
         await tx.outletStockOrder.create({
           data: {
             requestKey: command.key,
@@ -53,7 +57,7 @@ export async function runStockCommand(db: PrismaClient, actorId: string, command
       if ("orderId" in command) {
         const order = await tx.outletStockOrder.findUnique({
           where: { id: command.orderId },
-          include: { outlet: true, lines: { include: { item: true } } },
+          include: { outlet: true, lines: { include: { item: {include: {warehouseItem: true}} } } },
         });
         if (!order) throw new StockError("Permintaan tidak ditemukan.");
         if (command.kind === "SEND" && order.sentKey === command.key && order.sentById === actorId)
@@ -103,8 +107,11 @@ export async function runStockCommand(db: PrismaClient, actorId: string, command
           for (const line of order.lines) {
             if (!line.item.active || line.item.baseUnit !== line.unit)
               throw new StockError("Data barang berubah. Batalkan dan buat permintaan baru.");
+            const warehouseItem = line.item.kind === "OUTLET" ? line.item.warehouseItem : line.item;
+            if (!warehouseItem?.active || !["RAW", "SUB", "FINISHED"].includes(warehouseItem.kind) || warehouseItem.baseUnit !== line.unit)
+              throw new StockError("Barang padanan gudang tidak aktif atau satuannya berbeda. Periksa Master Barang Outlet.");
             const batches = await tx.inventoryBatch.findMany({
-              where: { itemId: line.itemId, baseUnit: line.unit, remainingQuantity: { gt: 0 } },
+              where: { itemId: warehouseItem.id, baseUnit: line.unit, remainingQuantity: { gt: 0 } },
               orderBy: [{ receivedAt: "asc" }, { createdAt: "asc" }, { id: "asc" }],
             });
             const planned = fifoShipment(
@@ -223,10 +230,12 @@ export async function runStockCommand(db: PrismaClient, actorId: string, command
         tx.outlet.findUnique({ where: { id: command.outletId } }),
         tx.inventoryItem.findUnique({ where: { id: command.itemId } }),
       ]);
-      if (!outlet?.active || !item?.active || !["RAW", "SUB", "FINISHED"].includes(item.kind))
+      if (!outlet?.active || !item?.active || !["OUTLET", "RAW", "SUB", "FINISHED"].includes(item.kind))
         throw new StockError("Pilih outlet dan barang aktif yang terdaftar.");
       const where = { outletId: outlet.id, itemId: item.id, unit: item.baseUnit };
       const before = await tx.outletStock.findUnique({ where: { outletId_itemId_unit: where } });
+      if (item.kind !== "OUTLET" && !before)
+        throw new StockError("Tambahkan barang melalui Master Barang Outlet terlebih dahulu. Master gudang tidak dipakai langsung sebagai master outlet.");
       if ((before?.version ?? -1) !== command.version)
         throw new StockError("Stok sudah berubah. Tutup popup dan muat ulang sebelum mencatat.");
       const next = outletStockChange(

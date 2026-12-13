@@ -34,7 +34,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
           </div>
         </div>
         <div className="sidebar-menu-scroll min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain">
-          <Navigation permissions={user.permissions} />
+          <Navigation permissions={user.permissions} canPreviewEmployees={user.roleSystemKey === "OWNER"} />
         </div>
         <div className="sidebar-footer hidden shrink-0 pt-5 lg:block">
           <div className="rounded-2xl bg-[#eff6f1] p-4">

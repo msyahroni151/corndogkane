@@ -126,6 +126,7 @@ export default async function InventoryWorkspace({
   const db = getPrisma();
   const [items, operations, lastOpname, stockReset] = await Promise.all([
     db.inventoryItem.findMany({
+      where: {kind: {not: "OUTLET"}},
       include: {
         _count: { select: lifecycleCounts },
         recipe: { include: { ingredient: { select: { name: true } } } },

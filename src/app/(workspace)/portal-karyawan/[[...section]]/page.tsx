@@ -126,6 +126,7 @@ export default async function Page({
     notFound();
   const canReview = hasPermission(user, "portal-review"),
     canPreview = user.roleSystemKey === "OWNER";
+  const reviewingRequests = canReview && !(canPreview && query.employee);
   if (tab === "persetujuan" ? !canReview && !hasPermission(user, "portal-karyawan") : !hasPermission(user, "portal-karyawan"))
     return <div className="panel p-6">Anda tidak memiliki akses ke bagian ini.</div>;
   const db = getPrisma(),
@@ -223,7 +224,7 @@ export default async function Page({
           </SearchForm>
         )}
       </div>
-      {employee?.active && !(tab === "persetujuan" && canReview) && <nav className="portal-nav" aria-label="Layanan karyawan">
+      {employee?.active && !(tab === "persetujuan" && reviewingRequests) && <nav className="portal-nav" aria-label="Layanan karyawan">
         {[...portalTabs, { key: "persetujuan", label: "Persetujuan", icon: "shield" as const }].map(item => <Link key={item.key} href={link(item.key)} aria-current={tab === item.key ? "page" : undefined}><UiIcon name={item.icon} size={17} /><span>{item.label}</span></Link>)}
       </nav>}
       {preview && (
@@ -233,7 +234,7 @@ export default async function Page({
       )}
     </>
   );
-  if (tab === "persetujuan" && canReview) {
+  if (tab === "persetujuan" && reviewingRequests) {
     const [faces, leaves, captures, photoCaptures] = await Promise.all([
       db.portalFace.findMany({
         where: { status: "PENDING" },

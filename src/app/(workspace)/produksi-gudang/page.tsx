@@ -93,6 +93,7 @@ export default async function Page({
         : [],
       tab === "resep"
         ? db.inventoryItem.findMany({
+            where: {kind: {not: "OUTLET"}},
             select: {
               id: true,
               name: true,

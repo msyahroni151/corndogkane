@@ -5,6 +5,7 @@ export function ControlStockTabs({ tab, outletId }: { tab: string; outletId: str
       <div className="flex gap-1 overflow-x-auto">
         {[
           ["stock", "Stok Outlet"],
+          ["master", "Master Barang Outlet"],
           ["requests", "Permintaan Outlet"],
           ["returns", "Retur Barang"],
           ["history", "Riwayat Mutasi"],
