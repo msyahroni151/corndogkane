@@ -401,15 +401,15 @@ export default async function InventoryWorkspace({
   );
   const actions = (
     <div className="ml-auto flex flex-wrap justify-end gap-2">
-      {tab === "stock" && (
+      {(tab === "stock" || tab === "master") && (
         <>
           <FormDialog title="Tambah Barang Gudang" trigger="+ Tambah Barang Gudang">
-            <InventoryCatalogForm kind={stage} warehouse ingredients={ingredients} units={savedUnits} />
+            <InventoryCatalogForm kind={stage} warehouse ingredients={ingredients} units={savedUnits} successRoute={tab==="master"?"/stok-inventory?tab=master":undefined} />
           </FormDialog>
-          <InventorySyncButton />
+          {tab === "stock" && <><InventorySyncButton />
           <FormDialog title="Catat Koreksi Stok" trigger="Catat Koreksi">
             <InventoryAdjustmentForm batches={batchOptions} today={today} />
-          </FormDialog>
+          </FormDialog></>}
         </>
       )}
       {tab === "susut" && mode === "prep" && (
@@ -489,6 +489,13 @@ export default async function InventoryWorkspace({
           {menuSettings ? "Data menu berhasil disimpan." : "Data inventori berhasil disimpan."}
         </p>
       )}
+      {tab === "master" && <section className="panel overflow-hidden">
+        <div className="border-b border-slate-200 p-5"><h2 className="text-sm font-semibold">Master Barang Gudang</h2><p className="mt-1 text-xs text-slate-500">Atur identitas barang serta kemasan pembeliannya di sini. Saldo persediaan tetap mengikuti pencatatan di Stok & Batch.</p></div>
+        <div className="overflow-x-auto"><SortableTable className="w-full min-w-[850px] text-left text-sm"><thead><tr>{["Barang","Jenis","Satuan stok","Kemasan pembelian","Konversi","Status","Aksi"].map(label=><th key={label} className="p-4">{label}</th>)}</tr></thead><tbody>
+          {items.filter(item=>warehouseKinds.some(kind=>kind===item.kind)).map(item=><tr key={item.id} className="border-t border-slate-100"><td className="p-4 font-semibold">{item.name}</td><td className="p-4">{warehouseKindNames[item.kind]}</td><td className="p-4">{item.baseUnit.toLowerCase()}</td><td className="p-4">{item.packagingUnit.toLowerCase()}</td><td className="p-4">{item.purchaseQuantityPerPack&&item.purchaseInputUnit?<span>1 {item.packagingUnit.toLowerCase()} = {quantityLabel(Number(item.purchaseQuantityPerPack),item.purchaseInputUnit)}</span>:<span className="rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900">Belum diatur</span>}</td><td className="p-4">{item.active?"Aktif":"Nonaktif"}</td><td className="p-4"><FormDialog title="Edit Barang Gudang" trigger="Edit Barang"><InventoryCatalogForm initial={draft(item)} kind={item.kind} warehouse ingredients={ingredients} units={savedUnits} successRoute="/stok-inventory?tab=master"/></FormDialog></td></tr>)}
+        </tbody></SortableTable></div>
+        {!items.some(item=>warehouseKinds.some(kind=>kind===item.kind))&&<p className="p-8 text-center text-sm text-slate-500">Belum ada master barang gudang. Gunakan Tambah Barang Gudang.</p>}
+      </section>}
       {tab === "stock" && (
         <>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

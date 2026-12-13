@@ -370,10 +370,12 @@ export function InventoryCatalogForm({
   kind: initialKind,
   warehouse = false,
   units = [],
+  successRoute,
 }: {
   initial?: CatalogDraft;
   kind: string;
   warehouse?: boolean;
+  successRoute?: string;
   units?: string[];
   ingredients: { id: string; name: string; baseUnit: string }[];
 }) {
@@ -381,9 +383,9 @@ export function InventoryCatalogForm({
   const labelKind = warehouse ? warehouseKindNames[kind] : kindNames[kind];
   const { state, action, pending, close } = useInventoryForm(
       saveInventoryItem,
-      warehouse || kind === "RAW" || kind === "FINISHED"
+      successRoute || (warehouse || kind === "RAW" || kind === "FINISHED"
         ? "/stok-inventory?tab=stock"
-        : "/setting-menu?tab=" + (kind === "PRODUCT" ? "produk" : "subproduk"),
+        : "/setting-menu?tab=" + (kind === "PRODUCT" ? "produk" : "subproduk")),
     ),
     [unit, setUnit] = useState(initial?.baseUnit || "PCS"),
     [purchasePack, setPurchasePack] = useState(initial?.packagingUnit || ""),

@@ -251,7 +251,7 @@ export function GoodsReceiptForm({
             <span>2</span> Daftar Barang
           </h3>
 
-          {!items.length && <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Belum ada barang gudang aktif. Tambahkan barang dan kemasan pembeliannya di <Link href="/stok-inventory?tab=stock" className="font-semibold underline">Stok & Inventori</Link> terlebih dahulu.</p>}
+          {!items.length && <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Belum ada barang gudang aktif. Tambahkan barang dan kemasan pembeliannya di <Link href="/stok-inventory?tab=master" className="font-semibold underline">Stok & Inventori</Link> terlebih dahulu.</p>}
           {lines.map((row, index) => {
             const normalized = normalizedQuantity(
               Number(row.packCount),
@@ -273,7 +273,7 @@ export function GoodsReceiptForm({
                       onOptionSelect={id=>{const item=items.find(option=>option.id===id);if(item)update(row.key,{...blankLine(row.key),itemId:item.id,itemVersion:item.version,name:item.name,packagingUnit:item.packagingUnit,quantityPerPack:item.quantityPerPack,inputUnit:item.inputUnit});}} />
                     <span className="text-xs font-normal text-slate-500">Kemasan dan konversi otomatis mengikuti master barang gudang.</span>
                   </label>
-                  {row.itemId && !Number(row.quantityPerPack) && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2">Konversi {row.name} belum diatur. Lengkapi kemasan pembeliannya melalui <Link href="/stok-inventory?tab=stock" className="font-semibold underline">Stok & Inventori</Link>, lalu buka ulang form ini.</p>}
+                  {row.itemId && !Number(row.quantityPerPack) && <p role="alert" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900 sm:col-span-2">Konversi {row.name} belum diatur. Lengkapi kemasan pembeliannya melalui <Link href="/stok-inventory?tab=master" className="font-semibold underline">Stok & Inventori</Link>, lalu buka ulang form ini.</p>}
                   <label className="field">Jumlah {row.packagingUnit ? row.packagingUnit.toLowerCase() : "kemasan"} *
                     <input aria-label={`Jumlah kemasan barang ${index+1}`} type="number" min="0.001" max="1000000" step="0.001" required value={row.packCount} onChange={e=>update(row.key,{packCount:e.target.value,amount:row.pricePerPack===""?"":String(Math.round(Number(e.target.value)*Number(row.pricePerPack)))})}/>
                   </label>
