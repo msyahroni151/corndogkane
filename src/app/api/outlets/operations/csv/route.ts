@@ -11,7 +11,8 @@ import {
   salesExportHeaders,
   salesExportValues,
 } from "@/lib/outlet-sales-csv";
-import { canImportOutletCrew, operationalProducts, snapshotItems } from "@/lib/outlet-operations";
+import { canImportOutletCrew, operationalProducts } from "@/lib/outlet-operations";
+import { loadExportOperationItems } from "@/lib/outlet-export-items";
 import { prepareSalesImport, importSalesCsv } from "@/lib/outlet-sales-csv-service";
 import { InputError } from "@/lib/outlet-operation-write";
 import { revalidatePath } from "next/cache";
@@ -97,6 +98,7 @@ export async function GET(request: Request) {
           : {}),
       },
     };
+    return await db.$transaction(async db => {
     const entries = await db.outletOperation.findMany({
       where,
       orderBy: [{ date: "asc" }, { outletName: "asc" }],
@@ -113,8 +115,9 @@ export async function GET(request: Request) {
     });
     if (entries.length + closures.length > 10000)
       throw new InputError("Lebih dari 10.000 baris. Persempit rentang ekspor.");
+    const exportedItems = await loadExportOperationItems(db, entries);
     const data = entries.map((row) => {
-      const items = snapshotItems(row.items);
+      const items = exportedItems.get(row.id)!;
       return salesExportValues({
         tanggal: row.date.toISOString().slice(0, 10),
         nama_outlet: row.outlet.name,
@@ -159,6 +162,7 @@ export async function GET(request: Request) {
       encodeCsv([salesExportHeaders, ...combined]),
       `penjualan-outlet-${start}-${end}.csv`,
     );
+    }, { isolationLevel: "RepeatableRead", timeout: 30000 });
   } catch (error) {
     if (error instanceof RequestBodyError)
       return Response.json({ error: error.message }, { status: error.status });

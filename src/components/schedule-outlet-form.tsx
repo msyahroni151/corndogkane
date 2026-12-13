@@ -1,6 +1,5 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { updateScheduleOutlet } from "@/app/schedule-actions";
 import { useCloseFormDialog } from "@/components/form-dialog";
 import { notifySuccess } from "@/components/notification-toasts";
@@ -60,16 +59,15 @@ export function ScheduleOutletForm({
   outlets: ScheduleOutletChoice[];
 }) {
   const [outletId, setOutletId] = useState(record.outletId),
-    close = useCloseFormDialog(),
-    router = useRouter();
+    close = useCloseFormDialog();
   const [state, action, pending] = useActionState(updateScheduleOutlet, {});
   useEffect(() => {
     if (state.success) {
       notifySuccess(state.success);
       close?.();
-      router.refresh();
+
     }
-  }, [state.success, close, router]);
+  }, [state.success, close]);
   return (
     <form
       action={action}

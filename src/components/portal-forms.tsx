@@ -1,6 +1,5 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { requestPortalLoan, requestPortalLeave, cancelPortalLeave } from "@/app/portal-actions";
 import { reviewPortalRequest } from "@/app/portal-review-actions";
 import type { FormState } from "@/lib/form-state";
@@ -16,16 +15,15 @@ function PortalForm({
   requestKey?: string;
 }) {
   const [state, submit, pending] = useActionState(action, {}),
-    router = useRouter(),
     handled = useRef<FormState | null>(null);
   const [key, setKey] = useState(requestKey || "");
   useEffect(() => {
     if (state.success && handled.current !== state) {
       handled.current = state;
       queueMicrotask(() => setKey(crypto.randomUUID()));
-      router.refresh();
+
     }
-  }, [state, router]);
+  }, [state]);
   return (
     <form action={submit} onReset={(e) => e.preventDefault()} className={`portal-form space-y-4 ${button === "Batalkan" ? "portal-form--cancel" : ""}`}>
       <input type="hidden" name="requestKey" value={key} />

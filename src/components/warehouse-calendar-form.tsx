@@ -1,6 +1,5 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { createSchedules } from "@/app/schedule-actions";
 import { useCloseFormDialog } from "@/components/form-dialog";
 import { EditableCombobox } from "@/components/editable-combobox";
@@ -12,8 +11,8 @@ export function WarehouseCalendarForm({ date, employees }: { date: string; emplo
   const [employeeId, setEmployeeId] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("KERJA");
-  const close = useCloseFormDialog(), router = useRouter();
-  useEffect(() => { if (state.success && !pending) { close?.(); router.refresh(); } }, [state.success, pending, close, router]);
+  const close = useCloseFormDialog();
+  useEffect(() => { if (state.success && !pending) { close?.();  } }, [state.success, pending, close]);
   return <form action={action} aria-busy={pending} className="space-y-5 p-5 sm:p-6">
     <input type="hidden" name="startDate" value={date} /><input type="hidden" name="endDate" value={date} />
     <input type="hidden" name="employeeId" value={employeeId} /><input type="hidden" name="status" value="KERJA" />

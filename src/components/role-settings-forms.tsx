@@ -1,4 +1,5 @@
 "use client";
+import { isOwnerRole } from "@/lib/owner-role";
 import { PasswordInput } from "@/components/password-input";
 import {
   passwordHint,
@@ -56,7 +57,7 @@ export function AccessRoleForm({
   allowedActions?: ActionPermissions;
 }) {
   const { state, action, pending, close } = useSettingsAction(saveAccessRole);
-  const owner = values?.systemKey === "OWNER";
+  const owner = isOwnerRole(values);
   const formRef = useRef<HTMLFormElement>(null);
   const selectAllRef = useRef<HTMLInputElement>(null);
   const [allSelected, setAllSelected] = useState(!!owner);
@@ -203,7 +204,7 @@ export function AccessRoleForm({
           </p>
           {owner && (
             <p className="mt-3 text-xs text-slate-500">
-              Owner selalu memiliki akses penuh dan tetap aktif.
+              Owner dan Superadmin selalu memiliki akses penuh dan tetap aktif.
             </p>
           )}
         </fieldset>

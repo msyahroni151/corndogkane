@@ -1,6 +1,5 @@
 "use client";
 import { useActionState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
 import { manageOutletItem } from "@/app/outlet-item-actions";
 import { FormDialog, useCloseFormDialog } from "@/components/form-dialog";
 import { outletItemCategories } from "@/lib/outlet-item-categories";
@@ -8,8 +7,8 @@ import { SortableTable } from "@/components/sortable-table";
 type WarehouseItem = {id: string; name: string; unit: string};
 export type OutletMasterRow = {id: string; name: string; category: string; unit: string; active: boolean; version: string; warehouseItemId: string | null};
 function ItemForm({item, warehouse, operation = "SAVE"}: {item?: OutletMasterRow; warehouse: WarehouseItem[]; operation?: string}) {
-  const [state, action, pending] = useActionState(manageOutletItem, {}), close = useCloseFormDialog(), router = useRouter(), done = useRef(false);
-  useEffect(() => { if (state.success && !pending && !done.current) { done.current = true; close?.(); router.refresh(); } }, [state, pending, close, router]);
+  const [state, action, pending] = useActionState(manageOutletItem, {}), close = useCloseFormDialog(), done = useRef(false);
+  useEffect(() => { if (state.success && !pending && !done.current) { done.current = true; close?.();  } }, [state, pending, close]);
   return <form action={action} className="space-y-5">
     <input type="hidden" name="id" value={item?.id || ""}/><input type="hidden" name="version" value={item?.version || ""}/><input type="hidden" name="operation" value={operation}/>
     <fieldset disabled={pending} className="min-w-0 space-y-4">

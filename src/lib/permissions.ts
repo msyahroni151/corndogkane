@@ -1,3 +1,4 @@
+import { isOwnerRole } from "@/lib/owner-role";
 export const permissionMenus = [
   { key: "dashboard", label: "Dashboard - Karyawan & SDM", href: "/dashboard" },
   {
@@ -81,9 +82,10 @@ export const permissionMenus = [
 export type PermissionKey = (typeof permissionMenus)[number]["key"];
 export function rolePermissions(role: {
   systemKey?: string | null;
+  name?: string | null;
   permissions: unknown;
 }): PermissionKey[] {
-  if (role.systemKey === "OWNER") return permissionMenus.map((item) => item.key);
+  if (isOwnerRole(role)) return permissionMenus.map((item) => item.key);
   const flags =
     role.permissions && typeof role.permissions === "object"
       ? (role.permissions as Record<string, unknown>)

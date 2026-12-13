@@ -1,6 +1,5 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { saveReceiptTemplate } from "@/app/receipt-template-actions";
 import { ReceiptPaper, PrintableReceipt } from "@/components/receipt-paper";
 import { ReceiptPrinterControl } from "@/components/receipt-printer-control";
@@ -38,7 +37,6 @@ export function ReceiptTemplateEditor({
       kind: ReceiptKind;
     } | null>(null),
     [state, action, pending] = useActionState<FormState, FormData>(saveReceiptTemplate, {}),
-    router = useRouter(),
     submitted = useRef<{ key: string; draft: Draft } | null>(null),
     handled = useRef<FormState | null>(null);
   const key = scope + ":" + kind,
@@ -60,9 +58,9 @@ export function ReceiptTemplateEditor({
             [saved.key]: { settings: saved.draft.settings, revision: saved.draft.revision + 1 },
           })),
         );
-      router.refresh();
+
     }
-  }, [state, pending, router]);
+  }, [state, pending]);
   function change<K extends keyof ReceiptSettings>(field: K, value: ReceiptSettings[K]) {
     setDrafts((old) => ({
       ...old,

@@ -1,6 +1,5 @@
 "use client";
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import { manageOutletStock } from "@/app/outlet-stock-actions";
 import { useCloseFormDialog } from "@/components/form-dialog";
 import { warehouseKindNames } from "@/lib/inventory";
@@ -23,15 +22,14 @@ function StockForm({
   const [state, action, pending] = useActionState<FormState, FormData>(manageOutletStock, {}),
     [key] = useState(() => crypto.randomUUID()),
     close = useCloseFormDialog(),
-    router = useRouter(),
     handled = useRef(false);
   useEffect(() => {
     if (state.success && !pending && !handled.current) {
       handled.current = true;
       close?.();
-      router.refresh();
+
     }
-  }, [state.success, pending, close, router]);
+  }, [state.success, pending, close]);
   return (
     <form
       action={action}

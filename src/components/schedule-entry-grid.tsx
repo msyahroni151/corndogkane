@@ -41,10 +41,10 @@ export async function ScheduleEntryGrid({ start, area, employee, route }: {
     params.set("week", new Date(first.getTime() + offset * 86400000).toISOString().slice(0, 10));
     return "/jadwal?" + params;
   };
-  const available = (date: string, areaId: string, status: string, ignoreEmployeeFilter = false) => {
+  const available = (date: string, areaId: string, status: string, ignoreEmployeeFilter = false, includeOccupied = false) => {
     const occupied = new Set(rows.filter((r) => r.date.toISOString().slice(0, 10) === date).map((r) => r.employeeId));
     return crew.filter((e) => {
-      if (e.isTrainee || employeeGroup(e) !== "outlet" || occupied.has(e.id) || (!ignoreEmployeeFilter && employee && e.id !== employee)) return false;
+      if (e.isTrainee || employeeGroup(e) !== "outlet" || (!includeOccupied && occupied.has(e.id)) || (!ignoreEmployeeFilter && employee && e.id !== employee)) return false;
       if (status === "KERJA") return true;
       const leader = leaderHomeAreaName(e.employeeCode);
       const placement = placements.find((p) => p.employeeId === e.id && p.startDate <= parseCivilDate(date) && p.endDate >= parseCivilDate(date));
@@ -81,7 +81,7 @@ export async function ScheduleEntryGrid({ start, area, employee, route }: {
         <FormDialog compact trigger="+" title={status === "KERJA" ? "Tambah crew jaga" : status === "LIBUR" ? "Tambah crew libur" : "Tambah crew standby"}
           subtitle={`${displayDate(parseCivilDate(date))} · ${outlets.find((o) => o.id === outletId)?.name || allAreas.find((a) => a.id === areaId)?.name}`}
           triggerClassName="mt-auto w-full rounded-lg border border-dashed border-slate-300 py-0.5 text-base text-slate-400 hover:border-emerald-500 hover:bg-emerald-50 hover:text-emerald-700">
-          <ScheduleCellForm date={date} status={status} areaId={areaId} outletId={outletId} employees={available(date, areaId, status)} />
+          <ScheduleCellForm date={date} status={status} areaId={areaId} outletId={outletId} employees={available(date, areaId, status)} rangeEmployees={status === "KERJA" ? available(date, areaId, status, false, true) : undefined} />
         </FormDialog>
         {status === "KERJA" && canTrain && <FormDialog trigger="+ Training" title="Tambah crew training" subtitle={`${displayDate(parseCivilDate(date))} · ${outlets.find(o => o.id === outletId)?.name}`} triggerClassName="w-full rounded-lg border border-dashed border-slate-300 py-1 text-[9px] text-slate-600 hover:border-emerald-600">
           <TrainingScheduleForm date={date} areaId={areaId} outletId={outletId} dailyRate={outlets.find(o => o.id === outletId)?.dailyRate || 0} participants={participants} leaders={leaderChoices} />

@@ -1,6 +1,5 @@
 "use client";
 import { useActionState, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useCloseFormDialog } from "@/components/form-dialog";
 import { notifySuccess } from "@/components/notification-toasts";
 import { decideSettlement } from "@/app/settlement-actions";
@@ -24,16 +23,15 @@ export function SettlementDecisionForm({
   const [state, action, pending] = useActionState(decideSettlement, {} as FormState),
     [decision, setDecision] = useState("APPROVED"),
     done = useRef(false),
-    router = useRouter(),
     close = useCloseFormDialog();
   useEffect(() => {
     if (state.success && !pending && !done.current) {
       done.current = true;
       notifySuccess(state.success);
       close?.();
-      router.refresh();
+
     }
-  }, [state, pending, router, close]);
+  }, [state, pending, close]);
   return (
     <form action={action} aria-busy={pending} className="space-y-4 p-6">
       <input type="hidden" name="operationId" value={operationId} />

@@ -1,6 +1,5 @@
 "use client";
 import { useActionState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { deleteSchedule } from "@/app/schedule-actions";
 import { useCloseFormDialog } from "@/components/form-dialog";
 import { notifySuccess } from "@/components/notification-toasts";
@@ -16,15 +15,14 @@ export function DeleteScheduleForm({
   date: string;
 }) {
   const [state, action, pending] = useActionState(deleteSchedule, {}),
-    close = useCloseFormDialog(),
-    router = useRouter();
+    close = useCloseFormDialog();
   useEffect(() => {
     if (state.success) {
       notifySuccess(state.success);
       close?.();
-      router.refresh();
+
     }
-  }, [state.success, close, router]);
+  }, [state.success, close]);
   return (
     <form action={action} aria-busy={pending} className="space-y-4 p-6">
       <input type="hidden" name="id" value={id} />

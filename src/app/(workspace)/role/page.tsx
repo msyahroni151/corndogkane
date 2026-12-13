@@ -4,6 +4,7 @@ import SearchForm from "next/form";
 import { requireAccess } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
 import { permissionMenus, rolePermissions } from "@/lib/permissions";
+import { isOwnerRole } from "@/lib/owner-role";
 import { SortableTable } from "@/components/sortable-table";
 import { FormDialog } from "@/components/form-dialog";
 import { AccessRoleForm, LoginAccountForm } from "@/components/role-settings-forms";
@@ -134,7 +135,7 @@ export default async function RolePage({
                       )}
                     </td>
                     <td className="max-w-md p-4" data-sort-value={permissions.length}>
-                      {role.systemKey === "OWNER" ? (
+                      {isOwnerRole(role) ? (
                         "Semua menu"
                       ) : (
                         <div className="flex flex-wrap gap-1">

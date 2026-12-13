@@ -1,19 +1,19 @@
+import { isOwnerRole } from "@/lib/owner-role";
 type MfaAccount = {
   id: string;
   employeeId: string | null;
-  role: { systemKey: string | null; mfaRequired: boolean } | null;
+  role: { systemKey: string | null; name?: string; mfaRequired: boolean } | null;
   employee?: { active: boolean; position: string } | null;
   mfaCredential?: unknown;
 };
 
 export function isCrewMfaExempt(account: MfaAccount) {
   return !!account.employeeId && !!account.employee?.active && !!account.role &&
-    account.role.systemKey !== "OWNER" &&
+    !isOwnerRole(account.role) &&
     ["CREW OUTLET", "LEADER OUTLET", "LEADER AREA", "LEADER CREW", "CREW BACKUP", "CREW GUDANG", "LEADER GUDANG"].includes(account.employee.position.trim().toUpperCase());
 }
 
 export function requiresMfa(account: MfaAccount) {
-  // Accounts outside the requested crew/leader scope keep the production MFA policy.
   return !isCrewMfaExempt(account);
 }
 

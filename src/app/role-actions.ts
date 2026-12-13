@@ -1,4 +1,5 @@
 "use server";
+import { isOwnerRole } from "@/lib/owner-role";
 import { managementScope, canAssignEmployeeRole } from "@/lib/employee-management";
 import { revokeAuthentication } from "@/lib/auth-revocation";
 import {
@@ -32,6 +33,8 @@ export async function saveAccessRole(_: FormState, form: FormData): Promise<Form
   const get = (key: string) => String(form.get(key) || "").trim();
   try {
     const name = get("name").replace(/\s+/g, " ");
+    if (isOwnerRole({name}) && actor.roleSystemKey !== "OWNER")
+      invalid("Hanya Owner atau Superadmin yang dapat membuat role Superadmin.");
     if (!name || name.length > 100 || get("description").length > 1000)
       invalid("Isi nama role maksimal 100 karakter dan deskripsi maksimal 1000 karakter.");
     if (!["true", "false"].includes(get("active"))) invalid("Status role tidak valid.");
@@ -77,7 +80,8 @@ export async function saveAccessRole(_: FormState, form: FormData): Promise<Form
     }
     permissions._actions = rules;
     const active = get("active") === "true";
-    if (active && !selected.length && !get("id"))
+    if (isOwnerRole({name}) && !active) invalid("Role Superadmin harus tetap aktif.");
+    if (active && !selected.length && !get("id") && !isOwnerRole({name}))
       invalid("Pilih minimal satu hak akses untuk role aktif.");
     await getPrisma().$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(816031)`;
@@ -88,9 +92,9 @@ export async function saveAccessRole(_: FormState, form: FormData): Promise<Form
         invalid(
           "Role ini hanya dapat dikelola oleh Owner atau pengelola dengan hak akses yang sesuai.",
         );
-      if (old?.systemKey === "OWNER" && (!active || name !== old.name))
-        invalid("Role Owner harus tetap aktif dan namanya tetap Owner.");
-      if (active && !selected.length && old?.systemKey !== "OWNER")
+      if (isOwnerRole(old) && (!active || name !== old!.name))
+        invalid("Role Owner dan Superadmin harus tetap aktif dan namanya tidak boleh diubah.");
+      if (active && !selected.length && !isOwnerRole({name,systemKey:old?.systemKey}))
         invalid("Pilih minimal satu hak akses untuk role aktif.");
       const duplicate = await tx.accessRole.findFirst({
         where: {
@@ -103,14 +107,14 @@ export async function saveAccessRole(_: FormState, form: FormData): Promise<Form
         name,
         description: get("description") || null,
         active,
-        ...(old?.systemKey === "OWNER" ? {} : { permissions }),
+        ...(isOwnerRole(old) ? {} : { permissions }),
       };
       if (old) {
         await tx.accessRole.update({ where: { id: old.id }, data });
         if (
           !active ||
           JSON.stringify(roleActionPermissions(old)) !==
-            JSON.stringify(roleActionPermissions({ permissions, systemKey: old.systemKey }))
+            JSON.stringify(roleActionPermissions({ permissions, systemKey: old.systemKey, name }))
         ) {
           await revokeAuthentication(tx, { roleId: old.id });
         }
@@ -177,17 +181,17 @@ export async function saveLoginAccount(_: FormState, form: FormData): Promise<Fo
         if (managementScope(actor)!=="ALL" && (!employee || !canAssignEmployeeRole(actor,role,employee) || (oldRole && !canAssignEmployeeRole(actor,oldRole,employee)))) invalid("HR hanya dapat membuat akun crew outlet atau gudang sesuai departemen dan jabatannya. Akun lain memerlukan General Manager/Superadmin.");
         if (active && employee && !employee.active)
           invalid("Karyawan resign/tidak aktif tidak dapat diberi akun aktif.");
-        const ownerRole = await tx.accessRole.findUnique({ where: { systemKey: "OWNER" } });
-        if (old?.active && old.roleId === ownerRole?.id && (!active || role.id !== ownerRole?.id)) {
+        if (old?.active && isOwnerRole(oldRole) && (!active || !isOwnerRole(role))) {
+          const ownerRoles = (await tx.accessRole.findMany({where:{active:true},select:{id:true,name:true,systemKey:true}})).filter(isOwnerRole).map(row=>row.id);
           const otherOwners = await tx.user.count({
             where: {
               id: { not: old.id },
-              roleId: ownerRole!.id,
+              roleId: { in: ownerRoles },
               active: true,
               OR: [{ employeeId: null }, { employee: { active: true } }],
             },
           });
-          if (!otherOwners) invalid("Minimal satu akun Owner harus tetap aktif.");
+          if (!otherOwners) invalid("Minimal satu akun Owner atau Superadmin harus tetap aktif.");
         }
         const data = {
           email,

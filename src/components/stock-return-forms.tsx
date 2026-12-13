@@ -1,6 +1,5 @@
 "use client";
 import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
 import { manageStockReturn } from "@/app/stock-return-actions";
 import { useCloseFormDialog } from "@/components/form-dialog";
 import { quantityLabel } from "@/lib/goods-receipts";
@@ -37,15 +36,14 @@ function ReturnForm({
   const [state, action, pending] = useActionState<FormState, FormData>(manageStockReturn, {}),
     [key] = useState(() => crypto.randomUUID()),
     handled = useRef(false),
-    router = useRouter(),
     close = useCloseFormDialog();
   useEffect(() => {
     if (state.success && !pending && !handled.current) {
       handled.current = true;
       close?.();
-      router.refresh();
+
     }
-  }, [state.success, pending, close, router]);
+  }, [state.success, pending, close]);
   return (
     <form
       action={action}

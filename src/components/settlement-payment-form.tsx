@@ -1,6 +1,5 @@
 "use client";
 import { useActionState, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { paySettlement } from "@/app/settlement-actions";
 import { todayWib } from "@/lib/placements";
 import { LocalInput } from "@/components/local-input";
@@ -8,8 +7,8 @@ import { rupiah } from "@/lib/money";
 import { useCloseFormDialog } from "@/components/form-dialog";
 export type SettlementPaymentSource = { id: string; date: string; outlet: string; left: number; version: string };
 export function SettlementPaymentForm({ review, onSaved }: { review: SettlementPaymentSource; onSaved?: () => void }) {
-  const [state, action, pending] = useActionState(paySettlement, {}), [postingKey] = useState(() => crypto.randomUUID()), close = useCloseFormDialog(), router = useRouter();
-  useEffect(() => { if (state.success && !pending) { onSaved?.(); if (!onSaved) close?.(); router.refresh(); } }, [state.success, pending, onSaved, close, router]);
+  const [state, action, pending] = useActionState(paySettlement, {}), [postingKey] = useState(() => crypto.randomUUID()), close = useCloseFormDialog();
+  useEffect(() => { if (state.success && !pending) { onSaved?.(); if (!onSaved) close?.();  } }, [state.success, pending, onSaved, close]);
   return <form action={action} aria-busy={pending} className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
     <input type="hidden" name="reviewId" value={review.id} /><input type="hidden" name="version" value={review.version} /><input type="hidden" name="postingKey" value={postingKey} />
     <p className="text-sm font-semibold">{review.date} · {review.outlet}</p><p className="text-sm">Sisa selisih: <strong>{rupiah(review.left)}</strong></p>

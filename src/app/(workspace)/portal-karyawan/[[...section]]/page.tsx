@@ -1,4 +1,5 @@
 import { captureStatus } from "@/lib/lateness-review";
+import { SortableTable } from "@/components/sortable-table";
 import { canPreviewEmployeePortal } from "@/lib/portal-preview-access";
 import "@/components/employee-portal.css";
 import { PortalEstimateCard, PortalPayOverview } from "@/components/portal-pay-overview";
@@ -56,15 +57,20 @@ function Table({
   heads,
   rows,
   empty,
+  paginated = true,
+  paginationKey,
 }: {
   heads: string[];
   rows: React.ReactNode[][];
   empty: string;
+  paginated?: boolean;
+  paginationKey?: string;
 }) {
+  const TableView = paginated ? SortableTable : "table";
   return (
     <div className="panel portal-records overflow-hidden">
       <div className="portal-table-scroll">
-        <table className="portal-table w-full text-left text-sm">
+        <TableView key={paginationKey} className="portal-table w-full text-left text-sm">
           <thead className="bg-slate-50 text-xs text-slate-500">
             <tr>
               {heads.map((h) => (
@@ -76,7 +82,7 @@ function Table({
           </thead>
           <tbody>
             {rows.map((row, i) => (
-              <tr key={i} className="border-t border-slate-100">
+              <tr key={JSON.stringify([i, row.filter(cell => typeof cell === "string" || typeof cell === "number")])} className="border-t border-slate-100">
                 {row.map((cell, j) => (
                   <td key={j} data-label={heads[j]} className="px-4 py-4 align-top"><div className="portal-cell">
                     {cell}
@@ -85,7 +91,7 @@ function Table({
               </tr>
             ))}
           </tbody>
-        </table>
+        </TableView>
       </div>
       {!rows.length && <div className="portal-empty"><span><UiIcon name="receipt" size={24} /></span><p>{empty}</p></div>}
     </div>
@@ -450,16 +456,13 @@ export default async function Page({
     end.setUTCMonth(end.getUTCMonth() + 1);
     const bonusWhere = { employeeId: employee.id, kind: { in: ["BONUS_EARNED", "BONUS_WITHDRAWAL"] as ("BONUS_EARNED" | "BONUS_WITHDRAWAL")[] }, date: { gte: bonusStartDate(), lte: asOf } };
     const periodWhere = { ...bonusWhere, date: { gte: start > bonusStartDate() ? start : bonusStartDate(), lt: end, lte: asOf } };
-    const [totals, count] = await Promise.all([
+    const [totals, entries] = await Promise.all([
       db.moneyEntry.groupBy({ by: ["kind"], where: { ...bonusWhere, status: "APPROVED" }, _sum: { amount: true } }),
-      db.moneyEntry.count({ where: periodWhere }),
+      db.moneyEntry.findMany({ where: periodWhere, orderBy: [{ date: "desc" }, { createdAt: "desc" }, { id: "desc" }], select: { id: true, date: true, kind: true, amount: true, status: true, notes: true } }),
     ]);
     const earned = totals.find(row => row.kind === "BONUS_EARNED")?._sum.amount || 0;
     const paid = totals.find(row => row.kind === "BONUS_WITHDRAWAL")?._sum.amount || 0;
-    const pages = Math.max(1, Math.ceil(count / 20));
-    const page = Math.min(pages, Math.max(1, Number.isSafeInteger(Number(query.historyPage)) ? Number(query.historyPage) : 1));
-    const entries = await db.moneyEntry.findMany({ where: periodWhere, orderBy: [{ date: "desc" }, { createdAt: "desc" }, { id: "desc" }], skip: (page - 1) * 20, take: 20, select: { id: true, date: true, kind: true, amount: true, status: true, notes: true } });
-    const historyLink = (n: number) => { const q = new URLSearchParams({ month }); if (preview) q.set("employee", employee.id); if (n > 1) q.set("historyPage", String(n)); return "/portal-karyawan/bonus?" + q; };
+    const count = entries.length;
     return <div className="employee-portal space-y-5">
       {header}{intro}
       <section className="grid gap-3 sm:grid-cols-3" aria-label="Ringkasan bonus pribadi">
@@ -473,8 +476,7 @@ export default async function Page({
           <div><h2 className="font-bold">Riwayat bonus</h2><p className="mt-1 text-xs text-slate-500">{count} catatan pada bulan pilihan</p></div>
           <div className="flex max-w-full flex-wrap items-end gap-2">{preview && <input type="hidden" name="employee" value={employee.id} />}<label className="field"><span className="text-xs">Bulan bonus</span><input aria-label="Bulan bonus" type="month" name="month" defaultValue={month} required /></label><button className="button-secondary">Tampilkan</button></div>
         </SearchForm>
-        <Table heads={["Tanggal", "Jenis", "Nominal", "Status", "Keterangan"]} empty="Belum ada riwayat bonus pada bulan ini." rows={entries.map(entry => [displayDate(entry.date), entry.kind === "BONUS_EARNED" ? "Bonus omset" : "Pembayaran bonus", <strong key={entry.id} className={entry.kind === "BONUS_EARNED" ? "text-emerald-700" : "text-slate-700"}>{entry.kind === "BONUS_EARNED" ? "+ " : "− "}{rupiah(entry.amount)}</strong>, <Badge key={entry.id + "status"} status={entry.status} />, entry.notes || "—"])} />
-        {pages > 1 && <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500"><span>Halaman {page} dari {pages}</span><div className="flex gap-2">{page > 1 && <Link className="button-secondary" href={historyLink(page - 1)}>Sebelumnya</Link>}{page < pages && <Link className="button-secondary" href={historyLink(page + 1)}>Berikutnya</Link>}</div></div>}
+        <Table paginationKey={`${employee.id}:${month}:bonus`} heads={["Tanggal", "Jenis", "Nominal", "Status", "Keterangan"]} empty="Belum ada riwayat bonus pada bulan ini." rows={entries.map(entry => [displayDate(entry.date), entry.kind === "BONUS_EARNED" ? "Bonus omset" : "Pembayaran bonus", <strong key={entry.id} className={entry.kind === "BONUS_EARNED" ? "text-emerald-700" : "text-slate-700"}>{entry.kind === "BONUS_EARNED" ? "+ " : "− "}{rupiah(entry.amount)}</strong>, <Badge key={entry.id + "status"} status={entry.status} />, entry.notes || "—"])} />
       </section>
     </div>;
   }
@@ -615,6 +617,7 @@ export default async function Page({
     .filter((s) => s.canIn || s.canOut);
   const scheduleTable = (
     <Table
+      paginated paginationKey={`${employee.id}:${month}:schedule`}
       heads={["Tanggal", "Lokasi / Outlet", "Shift", "Jam Bertugas", "Status", "Catatan"]}
       empty="Belum ada jadwal pada periode ini."
       rows={schedules.map((s) => [
@@ -808,7 +811,6 @@ export default async function Page({
             empty="Belum ada kasbon."
             rows={money
               .filter((m) => m.kind === "LOAN")
-              .slice(0, 100)
               .map((l) => {
                 const paid = repayments
                   .filter((r) => r.sourceId === l.id)
@@ -830,7 +832,6 @@ export default async function Page({
             empty="Belum ada pembayaran kasbon."
             rows={money
               .filter((m) => m.kind === "REPAYMENT")
-              .slice(0, 100)
               .map((r) => [
                 displayDate(r.date),
                 r.sourceId || "-",
@@ -877,6 +878,7 @@ export default async function Page({
           {monthFilter}
           <h2 className="text-lg font-bold">Rekap Absensi</h2>
           <Table
+            paginated paginationKey={`${employee.id}:${month}:attendance`}
             heads={[
               "Tanggal",
               "Outlet / Lokasi",
@@ -906,6 +908,7 @@ export default async function Page({
           />
           <h2 className="text-lg font-bold">Bukti Absensi Kamera</h2>
           <Table
+            paginated paginationKey={`${employee.id}:${month}:proof`}
             heads={["Waktu Server (WIB)", "Jenis", "Status", "Bukti", "Koordinat GPS", "Catatan Admin"]}
             empty="Belum ada bukti absensi kamera pada periode ini."
             rows={captures.map((c) => [

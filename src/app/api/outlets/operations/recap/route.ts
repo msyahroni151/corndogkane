@@ -4,6 +4,7 @@ import { hasPermission } from "@/lib/permissions";
 import { getPrisma } from "@/lib/db";
 import { parseCivilDate } from "@/lib/placements";
 import { snapshotItems } from "@/lib/outlet-operations";
+import { loadExportOperationItems } from "@/lib/outlet-export-items";
 import type { OutletRecapRow } from "@/lib/outlet-recap";
 export async function GET(request: Request) {
   const json = (body: unknown, status = 200) =>
@@ -22,7 +23,8 @@ export async function GET(request: Request) {
   } catch {
     return json({ error: "Pilih rentang tanggal yang valid, maksimal 366 hari." }, 400);
   }
-  const entries = await getPrisma().outletOperation.findMany({
+  return getPrisma().$transaction(async db => {
+  const entries = await db.outletOperation.findMany({
     where: { date: { gte: from, lte: to } },
     orderBy: [{ date: "desc" }, { outletName: "asc" }, { id: "asc" }],
     take: 10001,
@@ -46,6 +48,7 @@ export async function GET(request: Request) {
       bonusAmount: true,
       bonusDailyRate: true,
       items: true,
+      manualSales: true,
       totalGross: true,
       qris: true,
       gofood: true,
@@ -68,9 +71,10 @@ export async function GET(request: Request) {
       { error: "Rekap melebihi 10.000 baris. Pilih rentang tanggal yang lebih pendek." },
       400,
     );
+  const exportedItems = await loadExportOperationItems(db, entries);
   const rows: OutletRecapRow[] = entries.map((entry) => {
     const date = entry.date.toISOString().slice(0, 10),
-      items = snapshotItems(entry.items);
+      items = exportedItems.get(entry.id)!;
     return {
       hasManual: entry.hasManual,
       salesSource: entry.salesSource,
@@ -112,7 +116,7 @@ export async function GET(request: Request) {
       shopeefood: entry.shopeefood,
     };
   });
-  const closures = await getPrisma().outletDailyStatus.findMany({
+  const closures = await db.outletDailyStatus.findMany({
     where: { closed: true, date: { gte: from, lte: to } },
     include: { outlet: { include: { area: { select: { name: true } } } } },
     take: 10001,
@@ -153,4 +157,5 @@ export async function GET(request: Request) {
   }
   rows.sort((a, b) => b.date.localeCompare(a.date) || a.outletName.localeCompare(b.outletName));
   return json({ start, end, rows });
+  }, { isolationLevel: "RepeatableRead", timeout: 30000 });
 }

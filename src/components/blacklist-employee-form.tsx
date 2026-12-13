@@ -1,13 +1,12 @@
 "use client";
 import { useActionState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { blacklistEmployee } from "@/app/employee-actions";
 import { useCloseFormDialog } from "@/components/form-dialog";
 import { notifySuccess } from "@/components/notification-toasts";
 export function BlacklistEmployeeForm({ id, name, version }: { id: string; name: string; version: string }) {
   const [state, action, pending] = useActionState(blacklistEmployee, {});
-  const close = useCloseFormDialog(), router = useRouter();
-  useEffect(() => { if (state.success) { notifySuccess(state.success); close?.(); router.refresh(); } }, [state.success, close, router]);
+  const close = useCloseFormDialog();
+  useEffect(() => { if (state.success) { notifySuccess(state.success); close?.();  } }, [state.success, close]);
   return <form action={action} aria-busy={pending} className="space-y-5 p-6">
     <input type="hidden" name="id" value={id} /><input type="hidden" name="version" value={version} />
     <p className="text-sm leading-6">Blacklist <strong>{name}</strong>?</p>

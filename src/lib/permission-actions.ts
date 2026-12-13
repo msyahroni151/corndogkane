@@ -1,4 +1,5 @@
 import { rolePermissions, type PermissionKey } from "@/lib/permissions";
+import { isOwnerRole } from "@/lib/owner-role";
 export const permissionActions = ["view", "create", "edit", "delete", "export", "approve"] as const;
 export type PermissionAction = (typeof permissionActions)[number];
 export const actionLabels: Record<PermissionAction, string> = {
@@ -10,7 +11,7 @@ export const actionLabels: Record<PermissionAction, string> = {
   approve: "Setujui",
 };
 export type ActionPermissions = Partial<Record<PermissionKey, PermissionAction[]>>;
-type Role = { systemKey?: string | null; permissions: unknown };
+type Role = { systemKey?: string | null; name?: string | null; permissions: unknown };
 export function roleActionPermissions(role: Role): ActionPermissions {
   const flags =
     role.permissions && typeof role.permissions === "object"
@@ -23,7 +24,7 @@ export function roleActionPermissions(role: Role): ActionPermissions {
   return Object.fromEntries(
     rolePermissions(role).map((key) => [
       key,
-      role.systemKey === "OWNER" || !rules
+      isOwnerRole(role) || !rules
         ? [...permissionActions]
         : permissionActions.filter(
             (a) =>
@@ -51,7 +52,7 @@ export function hasAction(
 export function canManageRole(user: Parameters<typeof hasAction>[0], role: Role) {
   return (
     user.roleSystemKey === "OWNER" ||
-    (role.systemKey !== "OWNER" &&
+    (!isOwnerRole(role) &&
       Object.entries(roleActionPermissions(role)).every(([key, actions]) =>
         actions!.every((action) => hasAction(user, key as PermissionKey, action)),
       ))

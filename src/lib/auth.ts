@@ -1,4 +1,5 @@
 import { isCrewMfaExempt, mfaChallengeRequired } from "@/lib/mfa-policy";
+import { isOwnerRole } from "@/lib/owner-role";
 import { roleActionPermissions, hasAction, type PermissionAction } from "@/lib/permission-actions";
 import { hasPermission, rolePermissions, type PermissionKey } from "@/lib/permissions";
 import "server-only";
@@ -61,7 +62,7 @@ export const currentUser = cache(async function currentUser() {
     mfaVerifiedAt: session.mfaVerifiedAt?.toISOString() || null,
     actionPermissions: roleActionPermissions(session.user.role),
     roleName: session.user.role.name,
-    roleSystemKey: session.user.role.systemKey,
+    roleSystemKey: isOwnerRole(session.user.role) ? "OWNER" : session.user.role.systemKey,
     permissions: rolePermissions(session.user.role),
   };
 });
