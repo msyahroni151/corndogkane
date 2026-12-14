@@ -17,6 +17,7 @@ import {
   roleLabels,
 } from "@/lib/placements";
 import { timeLabel } from "@/lib/schedules";
+import { scheduleArea } from "@/lib/schedule-area";
 import { FormDialog } from "@/components/form-dialog";
 import { DeleteScheduleForm } from "@/components/delete-schedule-form";
 import { ScheduleForm } from "@/components/schedule-form";
@@ -62,11 +63,9 @@ export default async function Schedules({
   } catch {
     valid = false;
   }
-  const areaOutletIds = query.area
-    ? (await db.outlet.findMany({ where: { areaId: query.area }, select: { id: true } })).map(
-        (o) => o.id,
-      )
-    : [];
+  const masterOutlets = await db.outlet.findMany({ select: { id: true, area: { select: { id: true, name: true, color: true } } } });
+  const outletAreas = new Map(masterOutlets.map((outlet) => [outlet.id, outlet.area]));
+  const areaOutletIds = masterOutlets.filter((outlet) => outlet.area.id === query.area).map((outlet) => outlet.id);
   const where: Prisma.ScheduleWhereInput = {
     ...(grid ? { role: { in: warehouse ? ["CREW_GUDANG", "LEADER_SHIFT"] : ["REGULER", "BACKUP"] } } : {}),
     date: { gte: fromDate, lte: toDate },
@@ -299,7 +298,7 @@ export default async function Schedules({
                     "Tanggal",
                     "Karyawan",
                     "Role",
-                    "Area asal / lokasi",
+                    "Area / lokasi",
                     "Status",
                     "Outlet kerja",
                     "Shift / jam",
@@ -329,9 +328,9 @@ export default async function Schedules({
                     <td className="px-4 py-4">
                       <span
                         className="whitespace-nowrap rounded-full px-2 py-1"
-                        style={{ backgroundColor: row.areaColor || "#eef4ee" }}
+                        style={{ backgroundColor: scheduleArea(row.outletId, outletAreas)?.color || row.areaColor || "#eef4ee" }}
                       >
-                        {row.areaName || row.location || "—"}
+                        {scheduleArea(row.outletId, outletAreas)?.name || row.areaName || row.location || "—"}
                       </span>
                     </td>
                     <td className="px-4 py-4">

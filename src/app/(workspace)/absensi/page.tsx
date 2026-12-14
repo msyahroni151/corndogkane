@@ -6,6 +6,7 @@ import { SortableTable } from "@/components/sortable-table";
 import { requireAccess } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
 import { leaderHomeAreaName } from "@/lib/leader-home-area";
+import { scheduleArea, scheduleAreaFilter } from "@/lib/schedule-area";
 import { todayWib, displayDate, parseCivilDate } from "@/lib/placements";
 import {
   canEditScheduleFromAttendance,
@@ -91,7 +92,7 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
   );
   const selectedArea = query.area;
   const filterArea = masterAreas.find((area) => area.name === selectedArea);
-  const areaFilter: Prisma.ScheduleWhereInput = selectedArea
+  const homeAreaFilter: Prisma.ScheduleWhereInput = selectedArea
     ? {
         OR: [
           {
@@ -119,6 +120,9 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
           },
         ],
       }
+    : {};
+  const areaFilter = selectedArea
+    ? scheduleAreaFilter(filterArea?.id, areaByOutlet, homeAreaFilter)
     : {};
   const where: Prisma.ScheduleWhereInput = {
     date: { gte: start, lte: end },
@@ -229,11 +233,11 @@ export default async function AttendancePage({ searchParams }: { searchParams: P
     tersimpan: "1",
   });
   const records = rows.map((row) => {
-    const area =
+    const area = scheduleArea(row.outletId, areaByOutlet,
       leaderAreas.get(row.employeeId) ??
       (row.areaName === null
         ? (areaById.get(row.placement.areaId ?? "") ?? areaByOutlet.get(row.outletId ?? ""))
-        : undefined);
+        : undefined));
     const a = row.attendance,
       summary = attendanceSummary(row, a);
     const duration =
