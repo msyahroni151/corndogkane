@@ -6,7 +6,8 @@ import { getPrisma } from "@/lib/db";
 import { boundedJsonText, RequestBodyError } from "@/lib/request-body";
 import { sameOrigin } from "@/lib/request-origin";
 import { PortalInputError } from "@/lib/portal-input-error";
-import { usesPhotoAttendance, attendanceLocation } from "@/lib/photo-attendance";
+import { usesPhotoAttendance, attendanceLocation, choosesAttendanceOutlet } from "@/lib/photo-attendance";
+import { lockLeaderAttendanceOutlets, selectLeaderAttendanceOutlet } from "@/lib/leader-attendance-outlet";
 import { stampAttendancePhoto } from "@/lib/attendance-photo";
 import { portalMinutes, portalWindow } from "@/lib/employee-portal";
 import { refreshScheduleViews } from "@/lib/schedule-revalidation";
@@ -24,19 +25,27 @@ export async function POST(req: Request) {
     const evidence = body.kind === "IN" ? await prepareLateEvidence(body.lateEvidence) : {};
     const submissionNotes = typeof body.notes === "string" ? body.notes.trim() || null : null;
     const result = await db.$transaction(async tx => {
-      const account = await tx.user.findUnique({ where: { id: user.id }, select: { employeeId: true } });
+      const account = await tx.user.findUnique({ where: { id: user.id }, select: { employeeId: true, employee: { select: { position: true } } } });
       if (!account?.employeeId) throw new PortalInputError("Akun belum terhubung ke karyawan.");
+      const leaderSelection = body.kind === "IN" && choosesAttendanceOutlet(account.employee?.position || "")
+        ? await lockLeaderAttendanceOutlets(tx, account.employeeId, body.scheduleId, body.outletId)
+        : null;
       await tx.$executeRaw`SELECT id FROM employees WHERE id=${account.employeeId} FOR UPDATE`;
       const employee = await tx.employee.findUnique({ where: { id: account.employeeId } });
       if (!employee?.active || employee.activityStatus === "BLACKLIST" || !usesPhotoAttendance(employee.position)) throw new PortalInputError("Absensi foto khusus crew outlet, crew gudang, dan leader yang aktif.");
+      if (!!leaderSelection !== (body.kind === "IN" && choosesAttendanceOutlet(employee.position)))
+        throw new PortalInputError("Data jabatan sudah berubah. Muat ulang sebelum absen.");
       const previous = await tx.portalCapture.findUnique({ where: { challengeId: "photo_" + body.requestKey } });
       if (previous) {
         if (previous.employeeId !== employee.id || previous.scheduleId !== body.scheduleId || previous.kind !== body.kind) throw new PortalInputError("Permintaan absensi sudah digunakan.");
+        if (leaderSelection && (await tx.schedule.findUnique({ where: { id: previous.scheduleId }, select: { outletId: true } }))?.outletId !== leaderSelection.outletId)
+          throw new PortalInputError("Permintaan absensi sudah digunakan untuk outlet lain.");
         return { success: "Absensi sudah tercatat.", captureId: previous.id };
       }
       await tx.$executeRaw`SELECT id FROM schedules WHERE id=${body.scheduleId} FOR UPDATE`;
-      const s = await tx.schedule.findFirst({ where: { id: body.scheduleId, employeeId: employee.id }, include: { attendance: true } });
+      let s = await tx.schedule.findFirst({ where: { id: body.scheduleId, employeeId: employee.id }, include: { attendance: true } });
       if (!s) throw new PortalInputError("Jadwal tidak tersedia untuk akun Anda.");
+      if (leaderSelection) s = await selectLeaderAttendanceOutlet(tx, s, leaderSelection);
       const capturedAt = new Date();
       portalWindow(s, body.kind, capturedAt);
       if (await tx.payroll.findFirst({ where: { employeeId: employee.id, status: "PAID", startDate: { lte: s.date }, endDate: { gte: s.date } } })) throw new PortalInputError("Periode absensi sudah ditutup payroll.");

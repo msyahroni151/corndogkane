@@ -4,7 +4,8 @@ import { canPreviewEmployeePortal } from "@/lib/portal-preview-access";
 import "@/components/employee-portal.css";
 import { PortalEstimateCard, PortalPayOverview } from "@/components/portal-pay-overview";
 import { loadPortalPayEstimate } from "@/lib/portal-pay-estimate";
-import { usesPhotoAttendance } from "@/lib/photo-attendance";
+import { usesPhotoAttendance, choosesAttendanceOutlet } from "@/lib/photo-attendance";
+import { outletHoursForDate } from "@/lib/outlet-settings";
 import { AttendanceGps } from "@/components/attendance-gps";
 import { PortalPhotoAttendance } from "@/components/portal-photo-attendance";
 import { isWorkingSchedule } from "@/lib/schedules";
@@ -585,12 +586,24 @@ export default async function Page({
       <button className="button-primary">Terapkan</button>
     </SearchForm>
   );
+  const chooseAttendanceOutlet = choosesAttendanceOutlet(employee.position);
+  const attendanceOutlets = tab === "absensi" && chooseAttendanceOutlet
+    ? await db.outlet.findMany({
+        where: { active: true, closed: false, area: { active: true }, dailyStatuses: { none: { date: new Date(today + "T00:00:00Z"), closed: true } } },
+        select: { id: true, name: true, operatingHours: true, area: { select: { name: true } } },
+        orderBy: { name: "asc" },
+      })
+    : [];
   const cameraOptions = nearby
     .map((s) => {
       let canIn = false,
         canOut = false;
       try {
-        portalWindow(s, "IN");
+        if (chooseAttendanceOutlet && tab === "absensi") {
+          if (!attendanceOutlets.some(outlet => {
+            try { const hours = outletHoursForDate(outlet.operatingHours, s.date); if (hours.closed) return false; portalWindow({ ...s, ...hours }, "IN"); return true; } catch { return false; }
+          })) throw Error("Tidak ada outlet dalam waktu absen.");
+        } else portalWindow(s, "IN");
         canIn = !s.attendance && !s.portalCaptures.some((c) => c.kind === "IN");
       } catch {}
       try {
@@ -602,14 +615,15 @@ export default async function Page({
       } catch {}
       return {
         id: s.id,
+        outletName: s.outletName,
         label:
           displayDate(s.date) +
-          " - " +
+          (chooseAttendanceOutlet && canIn ? " - Pilih outlet bertugas" : " - " +
           (s.outletName || s.location || "Lokasi kerja") +
           " - " +
           clock(s.startMinutes) +
           " - " +
-          clock(s.endMinutes),
+          clock(s.endMinutes)),
         canIn,
         canOut,
       };
@@ -869,7 +883,7 @@ export default async function Page({
       )}
       {tab === "absensi" && (
         <>
-          {!preview && (usesPhotoAttendance(employee.position) ? <PortalPhotoAttendance schedules={cameraOptions} /> : <PortalCamera faceStatus={face?.status || null} schedules={cameraOptions} />)}
+          {!preview && (usesPhotoAttendance(employee.position) ? <PortalPhotoAttendance schedules={cameraOptions} chooseOutlet={chooseAttendanceOutlet} outlets={attendanceOutlets.map(outlet => ({ id: outlet.id, name: outlet.name, areaName: outlet.area.name }))} /> : <PortalCamera faceStatus={face?.status || null} schedules={cameraOptions} />)}
           {!usesPhotoAttendance(employee.position) && face?.decisionNotes && (
             <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">
               Catatan pendaftaran wajah: {face.decisionNotes}

@@ -1,5 +1,9 @@
 import { PortalInputError } from "@/lib/portal-input-error";
 
+export function choosesAttendanceOutlet(position: string) {
+  return ["LEADER AREA", "LEADER CREW", "CREW BACKUP"].includes(position.trim().toUpperCase());
+}
+
 export function usesPhotoAttendance(position: string) {
   return ["CREW OUTLET", "CREW GUDANG", "LEADER CREW", "LEADER AREA", "LEADER GUDANG", "CREW BACKUP"].includes(position.trim().toUpperCase());
 }

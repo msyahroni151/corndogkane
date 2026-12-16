@@ -3,7 +3,8 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
-type ScheduleOption = { id: string; label: string; canIn: boolean; canOut: boolean };
+type ScheduleOption = { id: string; label: string; canIn: boolean; canOut: boolean; outletName?: string | null };
+type OutletOption = { id: string; name: string; areaName: string };
 type Location = { latitude: number; longitude: number; accuracy: number };
 
 function locate(): Promise<Location> {
@@ -13,11 +14,13 @@ function locate(): Promise<Location> {
   });
 }
 
-export function PortalPhotoAttendance({ schedules }: { schedules: ScheduleOption[] }) {
+export function PortalPhotoAttendance({ schedules, chooseOutlet = false, outlets = [] }: { schedules: ScheduleOption[]; chooseOutlet?: boolean; outlets?: OutletOption[] }) {
   const router = useRouter(), dialog = useRef<HTMLDialogElement>(null), video = useRef<HTMLVideoElement>(null), stream = useRef<MediaStream | null>(null), busyRef = useRef(false), cameraEpoch = useRef(0);
   const [scheduleId, setScheduleId] = useState(schedules.find(s => s.canIn || s.canOut)?.id || ""), [kind, setKind] = useState<"IN" | "OUT">("IN"), [busy, setBusy] = useState(false), [ready, setReady] = useState(false), [photo, setPhoto] = useState(""), [location, setLocation] = useState<Location | null>(null), [error, setError] = useState(""), [success, setSuccess] = useState(""), [proofId, setProofId] = useState(""), [back, setBack] = useState(false);
   const requestKey = useRef("");
   const [notes, setNotes] = useState("");
+  const [outletId, setOutletId] = useState("");
+  const chosenOutlet = outlets.find(outlet => outlet.id === outletId);
   const [isOpen, setIsOpen] = useState(false);
   const [evidence, setEvidence] = useState<{ name: string; data: string } | null>(null);
   async function chooseEvidence(file?: File) {
@@ -49,6 +52,7 @@ export function PortalPhotoAttendance({ schedules }: { schedules: ScheduleOption
   }
   function begin(value: "IN" | "OUT") {
     void run(async () => {
+      if (value === "IN" && chooseOutlet && !chosenOutlet) throw Error("Pilih outlet bertugas sebelum mengambil foto absen.");
       setKind(value); setNotes(""); setEvidence(null); setPhoto(""); setLocation(null); setSuccess(""); setProofId(""); setBack(false); requestKey.current = crypto.randomUUID();
       dialog.current?.showModal(); setIsOpen(true); await camera(false);
     });
@@ -69,7 +73,7 @@ export function PortalPhotoAttendance({ schedules }: { schedules: ScheduleOption
   }
   function submit() {
     void run(async () => {
-      const response = await fetch("/api/portal/attendance/photo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scheduleId: selectedId, kind, requestKey: requestKey.current, photo, location, notes, lateEvidence: evidence }) });
+      const response = await fetch("/api/portal/attendance/photo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ scheduleId: selectedId, kind, requestKey: requestKey.current, photo, location, notes, lateEvidence: evidence, ...(chooseOutlet && kind === "IN" ? { outletId } : {}) }) });
       const result = await response.json();
       if (!response.ok) throw Error(result.error || "Absensi belum tersimpan.");
       setSuccess(result.success); setProofId(result.captureId); stop(); dialog.current?.close(); setIsOpen(false); setPhoto(""); router.refresh();
@@ -77,15 +81,21 @@ export function PortalPhotoAttendance({ schedules }: { schedules: ScheduleOption
   }
   return <section className="panel space-y-5 p-5 sm:p-6">
     <div className="flex items-start gap-3"><span aria-hidden="true" className="rounded-2xl bg-emerald-50 p-3 text-emerald-800">◷</span><div><h2 className="text-lg font-bold">Absensi foto</h2><p className="mt-1 text-sm leading-relaxed text-slate-500">Ambil foto diri di tempat bertugas. Waktu WIB dan lokasi GPS ditambahkan pada bukti. Jam masuk dan pulang langsung tercatat. Jika terlambat, HR memeriksa alasan telat untuk menentukan pembebasan denda.</p></div></div>
-    <label className="field">Jadwal bertugas<select value={selectedId} onChange={e => setScheduleId(e.target.value)} disabled={busy}><option value="" disabled>Pilih jadwal...</option>{schedules.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
+    <label className="field">Jadwal bertugas<select value={selectedId} onChange={e => { setScheduleId(e.target.value); setOutletId(""); }} disabled={busy || isOpen}><option value="" disabled>Pilih jadwal...</option>{schedules.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}</select></label>
+    {chooseOutlet && selected?.canIn && <div className="space-y-2 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4">
+      <label className="field">Outlet bertugas <span className="text-red-600">*</span><select aria-label="Outlet bertugas" value={outletId} required disabled={busy || isOpen} onChange={e => setOutletId(e.target.value)}><option value="" disabled>Pilih outlet sebelum absen foto...</option>{outlets.map(outlet => <option key={outlet.id} value={outlet.id}>{outlet.name} · {outlet.areaName}</option>)}</select></label>
+      <p className="text-xs leading-relaxed text-emerald-900">Pilih outlet tempat Anda bertugas hari ini. Jam kerja dan tarif mengikuti Master Outlet; POS mengikuti outlet yang tersimpan saat absen masuk.</p>
+      {!outlets.length && <p role="alert" className="text-xs text-red-700">Belum ada outlet aktif yang buka. Hubungi HR.</p>}
+    </div>}
+    {chooseOutlet && selected?.canOut && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900">Outlet absen pulang: <strong>{selected.outletName || "Sesuai absen masuk"}</strong></p>}
     {!schedules.length && <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Belum ada jadwal yang dapat diabsen saat ini.</p>}
-    <div className="grid gap-3 sm:grid-cols-2"><button className="button-primary" disabled={busy || !selected?.canIn} onClick={() => begin("IN")}>Absen masuk</button><button className="button-secondary" disabled={busy || !selected?.canOut} onClick={() => begin("OUT")}>Absen pulang</button></div>
+    <div className="grid gap-3 sm:grid-cols-2"><button className="button-primary" disabled={busy || !selected?.canIn || (chooseOutlet && !chosenOutlet)} onClick={() => begin("IN")}>Absen masuk</button><button className="button-secondary" disabled={busy || !selected?.canOut} onClick={() => begin("OUT")}>Absen pulang</button></div>
     <p className="text-xs leading-relaxed text-slate-500">Izinkan kamera dan lokasi saat diminta. Tidak memerlukan pendaftaran atau pencocokan wajah.</p>
     {success && <div role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">{success}{proofId && <a className="mt-2 block font-semibold underline" href={`/api/portal/photo/cart/${proofId}`} target="_blank" rel="noreferrer">Lihat foto bukti</a>}</div>}
     {error && !isOpen && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     <dialog ref={dialog} aria-labelledby="photo-attendance-title" onCancel={e => { e.preventDefault(); close(); }} className="fixed inset-0 m-auto max-h-[94dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-3xl bg-white p-0 shadow-2xl backdrop:bg-slate-950/60">
       <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-slate-100 bg-white px-5 py-4"><div><p className="text-[10px] font-semibold uppercase tracking-widest text-emerald-700">Foto bukti kehadiran</p><h2 id="photo-attendance-title" className="mt-1 text-lg font-bold">Absen {kind === "IN" ? "masuk" : "pulang"}</h2></div><button className="button-secondary" disabled={busy} onClick={close}>Tutup</button></div>
-      <div className="space-y-4 p-5"><p className="text-xs leading-relaxed text-slate-500">{selected?.label}</p>
+      <div className="space-y-4 p-5"><p className="text-xs leading-relaxed text-slate-500">{chooseOutlet && kind === "IN" ? `${selected?.label.split(" - ")[0]} · ${chosenOutlet?.name || ""}` : selected?.label}</p>
         <div className="overflow-hidden rounded-2xl bg-slate-900">
           <video ref={video} autoPlay muted playsInline className={`${photo ? "hidden" : "block"} max-h-[45dvh] w-full object-contain ${back ? "" : "-scale-x-100"}`} />
           {photo && <Image src={photo} width={960} height={1280} alt="Pratinjau bukti kehadiran" unoptimized className="max-h-[45dvh] w-full object-contain" />}
