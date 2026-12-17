@@ -1,3 +1,4 @@
+import { attendanceAddress } from "@/lib/attendance-address";
 import { prepareLateEvidence } from "@/lib/late-evidence";
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/auth";
@@ -24,6 +25,11 @@ export async function POST(req: Request) {
     if (body.notes != null && (typeof body.notes !== "string" || body.notes.trim().length > 1000)) throw new PortalInputError("Catatan maksimal 1000 karakter.");
     const evidence = body.kind === "IN" ? await prepareLateEvidence(body.lateEvidence) : {};
     const submissionNotes = typeof body.notes === "string" ? body.notes.trim() || null : null;
+    // Resolve location before taking payroll/attendance locks. Preserve server arrival time.
+    const submittedAt = new Date();
+    const ownsSchedule = user.employeeId && await db.schedule.findFirst({ where: { id: body.scheduleId, employeeId: user.employeeId }, select: { id: true } });
+    if (!ownsSchedule) throw new PortalInputError("Jadwal tidak tersedia untuk akun Anda.");
+    const address = await attendanceAddress(gps.latitude, gps.longitude);
     const result = await db.$transaction(async tx => {
       const account = await tx.user.findUnique({ where: { id: user.id }, select: { employeeId: true, employee: { select: { position: true } } } });
       if (!account?.employeeId) throw new PortalInputError("Akun belum terhubung ke karyawan.");
@@ -46,7 +52,7 @@ export async function POST(req: Request) {
       let s = await tx.schedule.findFirst({ where: { id: body.scheduleId, employeeId: employee.id }, include: { attendance: true } });
       if (!s) throw new PortalInputError("Jadwal tidak tersedia untuk akun Anda.");
       if (leaderSelection) s = await selectLeaderAttendanceOutlet(tx, s, leaderSelection);
-      const capturedAt = new Date();
+      const capturedAt = submittedAt;
       portalWindow(s, body.kind, capturedAt);
       if (await tx.payroll.findFirst({ where: { employeeId: employee.id, status: "PAID", startDate: { lte: s.date }, endDate: { gte: s.date } } })) throw new PortalInputError("Periode absensi sudah ditutup payroll.");
       if (await tx.portalCapture.findFirst({ where: { scheduleId: s.id, kind: body.kind, status: { in: ["PENDING", "APPROVED"] } } })) throw new PortalInputError("Absensi ini sudah tercatat atau masih menunggu pemeriksaan bukti sebelumnya.");
@@ -56,7 +62,7 @@ export async function POST(req: Request) {
       const time = portalMinutes(capturedAt, s.date);
       const inTime = s.attendance?.checkInMinutes != null ? { minutes: s.attendance.checkInMinutes, next: s.attendance.checkInNextDay } : pendingIn ? portalMinutes(pendingIn.capturedAt, s.date) : null;
       if (body.kind === "OUT" && inTime && time.minutes + (time.next ? 1440 : 0) <= inTime.minutes + (inTime.next ? 1440 : 0)) throw new PortalInputError("Jam pulang harus setelah jam masuk.");
-      const photo = await stampAttendancePhoto(body.photo, capturedAt, employee.employeeCode || employee.fullName, s.outletName || s.location || "Gudang", body.kind, gps);
+      const photo = await stampAttendancePhoto(body.photo, capturedAt, employee.employeeCode || employee.fullName, s.outletName || s.location || "Gudang", body.kind, gps, address);
       const late = body.kind === "IN" && s.startMinutes !== null && time.minutes + (time.next ? 1440 : 0) > s.startMinutes;
       const capture = await tx.portalCapture.create({ data: {
         challengeId: "photo_" + body.requestKey, employeeId: employee.id, scheduleId: s.id, kind: body.kind,
