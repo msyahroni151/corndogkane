@@ -7,6 +7,7 @@ import { outstandingLoans } from "@/lib/loan-balances";
 import { isCurrentLedgerEntry } from "@/lib/bonus-period";
 import { settlementLeft, SETTLEMENT_PENDING_START } from "@/lib/settlements";
 import { applyOpeningActuals, loadOpeningActuals } from "@/lib/opening-payroll";
+import { withCurrentOutletRates } from "@/lib/payroll-outlet-rates";
 
 type Employee = { id: string; position: string; baseSalary: number | null; salaryBasis: string | null; employeeType: string | null; isTrainee: boolean };
 type Paid = { id: string; startDate: Date; endDate: Date; lateDeduction: number };
@@ -50,7 +51,7 @@ export async function loadPortalPayEstimate(db: PrismaClient, employee: Employee
     const row = recaps.find(r => r.outletId === d.outletId && +r.date === +d.date);
     return row ? [[d.date.toISOString().slice(0, 10), row.totalGross]] : [];
   }));
-    return { from, to: today, value: estimatePortalPay(employee, days.map(d => ({ ...d, outletDailyRate: d.outletDailyRate || rates.find(r => r.id === d.outletId)?.dailyRate || null })), coworkers, paid, ledger, fines, sales,
+    return { from, to: today, value: estimatePortalPay(employee, withCurrentOutletRates(days, new Map(rates.map(outlet => [outlet.id, outlet.dailyRate]))), coworkers, paid, ledger, fines, sales,
       settlements.reduce((n, r) => n + settlementLeft(r), 0), asOf), error: null };
   } catch (e) {
     return { from, to: today, value: null, error: e instanceof Error ? e.message : "Data estimasi belum lengkap." };

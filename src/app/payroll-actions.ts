@@ -12,12 +12,13 @@ import { hasAction } from "@/lib/permission-actions";
 import { attendanceSummary } from "@/lib/attendance";
 import { payrollLines, payrollWageRows } from "@/lib/payroll";
 import { normalizePayrollDay } from "@/lib/payroll-source";
+import { withCurrentOutletRates } from "@/lib/payroll-outlet-rates";
 import { applyOpeningActuals, loadOpeningActuals, OpeningActualError } from "@/lib/opening-payroll";
 import { settlementLeft, validateSettlementPayments, SETTLEMENT_PENDING_START } from "@/lib/settlements";
 import { validateLedger } from "@/lib/money";
 import { revalidatePath } from "next/cache";
 import type { FormState } from "@/lib/form-state";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 function invalid(message: string): never {
   const e = new Error(message);
   e.name = "PayrollValidation";
@@ -106,7 +107,13 @@ async function sources(
     }),
   ]);
   const openingActuals = await loadOpeningActuals(tx, employeeId, endDate, [...new Set(plannedFines.flatMap(day => day.outletId ? [day.outletId] : []))]);
-  const days = applyOpeningActuals(plannedDays, openingActuals);
+  const actualDays = applyOpeningActuals(plannedDays, openingActuals);
+  const outletIds = [...new Set(actualDays.filter(day => day.employeeId === employeeId && !isWarehouse(day.role) && day.trainingMode !== "WITH_LEADER").flatMap(day => day.outletId ? [day.outletId] : []))].sort();
+  // Serialize master edits with the final payment so a rate cannot change mid-posting.
+  if (outletIds.length) await tx.$executeRaw(Prisma.sql`SELECT id FROM outlets WHERE id IN (${Prisma.join(outletIds)}) ORDER BY id FOR SHARE`);
+  const currentRates = new Map((outletIds.length ? await tx.outlet.findMany({ where: { id: { in: outletIds } }, select: { id: true, dailyRate: true } }) : []).map(outlet => [outlet.id, outlet.dailyRate]));
+  // These resolved values participate in sourceHash, invalidating an old draft if rates change.
+  const days = withCurrentOutletRates(actualDays, currentRates);
   const fines = applyOpeningActuals(plannedFines, openingActuals);
   const relevant = days.filter(
     (d) => d.employeeId === employeeId || ["CREW_GUDANG", "LEADER_SHIFT"].includes(d.role),
@@ -266,26 +273,10 @@ export async function createPayroll(
         if (error) invalid(error);
         let lines;
         try {
-          const legacyOutletIds = [
-            ...new Set(
-              source.days.flatMap((day) =>
-                day.outletId && !day.outletDailyRate ? [day.outletId] : [],
-              ),
-            ),
-          ];
-          const rates = new Map(
-            (legacyOutletIds.length
-              ? await tx.outlet.findMany({
-                  where: { id: { in: legacyOutletIds } },
-                  select: { id: true, dailyRate: true },
-                })
-              : []
-            ).map((outlet) => [outlet.id, outlet.dailyRate]),
-          );
           const days = source.days.map((day) => ({
             ...day,
             role: isWarehouse(day.role) ? day.role : backupEligible ? "BACKUP" : "REGULER",
-            outletDailyRate: day.outletDailyRate || rates.get(day.outletId ?? "") || null,
+            outletDailyRate: day.outletDailyRate ?? null,
           }));
           lines = payrollLines(days, source.coworkers, dailyRate, backupRate, sales);
         } catch (e) {
@@ -327,7 +318,7 @@ export async function createPayroll(
             hrReferences: source.fines.flatMap(day => {
               const actualNote = day.actualOpening && day.date >= startDate ? (day.actualOpening.assigned ? "Penempatan aktual mengikuti rekap Admin Operasional Malam. Upah tetap dihitung dari absensi HR." : "Tidak tercatat sebagai crew aktual pada rekap Openingan admin; upah Openingan tidak dibebankan ke crew rencana ini.") : "";
               const notes = [actualNote, latenessReference(day.portalCaptures, day.attendance?.lateFineWaiver)].filter(Boolean).join(" ");
-              if (!notes || (day.date < startDate && !attendanceSummary(day, day.attendance).lateMinutes)) return [];
+              if (!notes || day.date < startDate || day.date > endDate) return [];
               return [{ date: displayDate(day.date), outlet: day.outletName || day.location || "—", notes }];
             }),
             lateDays: source.fines.flatMap((day) => {
@@ -438,7 +429,7 @@ export async function decidePayroll(_: FormState, form: FormData): Promise<FormS
             : source.hash;
           if (hash !== row.sourceHash)
             invalid(
-              "Absensi atau saldo berubah sejak draft dibuat. Batalkan draft dan hitung ulang sebelum pembayaran.",
+              "Absensi, tarif Master Outlet, atau saldo berubah sejak draft dibuat. Batalkan draft dan hitung ulang sebelum pembayaran.",
             );
           if (row.bonusPaid > Math.max(0, source.bonus))
             invalid(

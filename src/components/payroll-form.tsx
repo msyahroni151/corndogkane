@@ -9,6 +9,7 @@ import { createPayroll, decidePayroll, type PayrollFormState } from "@/app/payro
 import { rupiah } from "@/lib/money";
 import type { FormState } from "@/lib/form-state";
 import { SettlementPaymentForm, type SettlementPaymentSource } from "@/components/settlement-payment-form";
+import "./payroll-form.css";
 
 type LateDay = NonNullable<PayrollFormState["preview"]>["lateDays"][number];
 
@@ -121,7 +122,7 @@ export function PayrollForm({
   }
 
   return (
-    <div className="panel p-6">
+    <div className="panel payroll-calculation p-6">
       <form
         ref={formRef}
         action={action}
@@ -213,7 +214,7 @@ export function PayrollForm({
             {preview && (
               <div className="mt-6 space-y-4">
                 <input type="hidden" name="previewVersion" value={preview.version} />
-                <dl className="grid gap-2 rounded-xl bg-slate-50 p-4 text-sm">
+                <dl className="payroll-breakdown grid gap-2 rounded-xl bg-slate-50 p-4 text-sm">
                   <div className="flex justify-between gap-3 border-b border-slate-200 pb-2">
                     <dt>Total hari kerja</dt>
                     <dd className="font-semibold">
@@ -238,13 +239,13 @@ export function PayrollForm({
                     ["Selisih setoran", preview.settlement],
                     ["Gaji bersih", preview.netPay],
                   ].map(([label, value]) => (
-                    <div key={label} className="flex justify-between gap-3">
+                    <div key={label} className={`flex justify-between gap-3 ${label === "Gaji bersih" ? "payroll-net" : label === "Total pendapatan kotor" ? "payroll-gross" : ""}`}>
                       <dt>{label}</dt>
                       <dd className="font-semibold">{rupiah(Number(value))}</dd>
                     </div>
                   ))}
                 </dl>
-                {!!preview.hrReferences?.length && <section className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 space-y-3"><h3 className="font-semibold text-emerald-900">Catatan HR · Absensi</h3>{preview.hrReferences.map((entry, index) => <div key={index} className="text-sm"><p className="font-semibold">{entry.date} · {entry.outlet}</p><p className="mt-1 whitespace-pre-wrap break-words text-slate-600">{entry.notes}</p></div>)}</section>}
+                {!!preview.hrReferences?.length && <details className="payroll-hr-notes rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4"><summary className="cursor-pointer font-semibold text-emerald-900">Catatan HR · Absensi <span className="ml-2 text-xs font-normal">{preview.hrReferences.length} catatan</span></summary><div className="mt-4 max-h-64 space-y-3 overflow-y-auto">{preview.hrReferences.map((entry, index) => <article key={index} className="rounded-xl border border-emerald-100 bg-white p-3 text-sm"><p className="font-semibold">{entry.date} · {entry.outlet}</p><p className="mt-1 whitespace-pre-wrap break-words text-slate-600">{entry.notes}</p></article>)}</div></details>}
                 <div className="flex flex-wrap gap-2">
                   {preview.loanEligible && (
                     <button
