@@ -13,6 +13,32 @@ import "./payroll-form.css";
 
 type LateDay = NonNullable<PayrollFormState["preview"]>["lateDays"][number];
 
+function PayrollHrNote({ entry }: { entry: { date: string; outlet: string; notes: string } }) {
+  const lines = entry.notes.split("\n").map(line => line.trim()).filter(Boolean);
+  return (
+    <article className="payroll-hr-note">
+      <header className="payroll-hr-note-heading">
+        <span>{entry.date}</span>
+        <strong>{entry.outlet}</strong>
+      </header>
+      <dl className="payroll-hr-note-content">
+        {lines.map((line, index) => {
+          const cleaned = line
+            .replace(/^(Koreksi absensi disetujui HR:\s*)Koreksi absensi HR:\s*/, "$1")
+            .replace(/(Alasan telat disetujui HR)\s+\[c[a-z0-9]{20,}\]$/, "$1");
+          const match = /^(Koreksi absensi disetujui HR|Pembebasan denda HR|Alasan telat disetujui|Alasan telat tidak disetujui|Menunggu keputusan alasan telat):\s*([\s\S]*)$/.exec(cleaned);
+          return (
+            <div key={index}>
+              {match && <dt>{match[1]}</dt>}
+              <dd>{match ? match[2] : cleaned}</dd>
+            </div>
+          );
+        })}
+      </dl>
+    </article>
+  );
+}
+
 function PayrollAttendanceCorrection({ day, onSaved }: { day: LateDay; onSaved: () => void }) {
   const [waive, setWaive] = useState(!!day.waiver);
   const [state, action, pending] = useActionState<FormState, FormData>(async (previous, form) => {
@@ -245,7 +271,16 @@ export function PayrollForm({
                     </div>
                   ))}
                 </dl>
-                {!!preview.hrReferences?.length && <details className="payroll-hr-notes rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4"><summary className="cursor-pointer font-semibold text-emerald-900">Catatan HR · Absensi <span className="ml-2 text-xs font-normal">{preview.hrReferences.length} catatan</span></summary><div className="mt-4 max-h-64 space-y-3 overflow-y-auto">{preview.hrReferences.map((entry, index) => <article key={index} className="rounded-xl border border-emerald-100 bg-white p-3 text-sm"><p className="font-semibold">{entry.date} · {entry.outlet}</p><p className="mt-1 whitespace-pre-wrap break-words text-slate-600">{entry.notes}</p></article>)}</div></details>}
+                {!!preview.hrReferences?.length && (
+                  <details className="payroll-hr-notes rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4">
+                    <summary className="cursor-pointer font-semibold text-emerald-900">
+                      Catatan HR · Absensi <span className="ml-2 text-xs font-normal">{preview.hrReferences.length} catatan</span>
+                    </summary>
+                    <div className="payroll-hr-note-list">
+                      {preview.hrReferences.map((entry, index) => <PayrollHrNote key={index} entry={entry} />)}
+                    </div>
+                  </details>
+                )}
                 <div className="flex flex-wrap gap-2">
                   {preview.loanEligible && (
                     <button

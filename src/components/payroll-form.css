@@ -41,6 +41,38 @@
   font-weight: 600;
 }
 .payroll-net dd { font-size: 1.25rem; }
+.payroll-hr-note-list {
+  display: grid;
+  gap: .75rem;
+  max-height: 22rem;
+  margin-top: 1rem;
+  padding-right: .5rem;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #bed2c5 transparent;
+}
+.payroll-hr-note {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #dfebe3;
+  border-radius: .75rem;
+  background: #fff;
+}
+.payroll-hr-note-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem 1rem;
+  padding: .75rem 1rem;
+  border-bottom: 1px solid #edf2ef;
+  background: #f7faf8;
+  font-size: .75rem;
+}
+.payroll-hr-note-heading span { color: #65796e; font-variant-numeric: tabular-nums; }
+.payroll-hr-note-heading strong { color: #234b3b; }
+.payroll-hr-note-content { display: grid; gap: .85rem; padding: 1rem; }
+.payroll-hr-note-content dt { margin-bottom: .3rem; color: #345a47; font-size: .75rem; font-weight: 600; }
+.payroll-hr-note-content dd { margin: 0; color: #536579; font-size: .8125rem; line-height: 1.75; overflow-wrap: anywhere; white-space: pre-wrap; }
 @media (max-width: 480px) {
   .payroll-calculation.panel { padding: 1rem; }
   .payroll-net dd { font-size: 1.1rem; }
