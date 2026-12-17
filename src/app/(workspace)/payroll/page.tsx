@@ -1,3 +1,5 @@
+import { readPayrollNotes } from "@/lib/payroll-record-notes";
+import { PayrollRecordDetail } from "@/components/payroll-record-detail";
 import Link from "next/link";
 import { PayrollHistory } from "@/components/payroll-history";
 import { APP_TIME_ZONE, dateToDisplay } from "@/lib/local-date";
@@ -93,7 +95,7 @@ export default async function PayrollPage() {
                       <br />
                       Lain: {rupiah(p.otherDeduction)}
                     </p>
-                    <p>{p.notes || "Tanpa catatan"}</p>
+                    <p>{readPayrollNotes(p.notes).notes || "Tanpa catatan"}</p>
                   </div>
                 </details>
               </td>
@@ -132,6 +134,7 @@ export default async function PayrollPage() {
               </td>
               <td className="p-4">
                 <div className="flex flex-wrap gap-2">
+                  <FormDialog title={`Detail payroll · ${p.id}`} trigger="Detail" wide><PayrollRecordDetail payroll={p} /></FormDialog>
                   {p.status === "DRAFT" && (
                     <FormDialog title="Keputusan payroll" trigger="Proses draft">
                       <PayrollForm id={p.id} today={today} />

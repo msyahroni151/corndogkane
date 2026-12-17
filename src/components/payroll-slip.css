@@ -100,3 +100,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.payroll-slip-appendix { margin-top: 1.5rem; }
+.payroll-record-detail { overflow-wrap: anywhere; }
+.payroll-record-detail article { break-inside: avoid; }
+@media print {
+  .payroll-slip-appendix { break-before: page; page-break-before: always; margin-top: 0; }
+  .payroll-record-detail .overflow-x-auto { overflow: visible; }
+}

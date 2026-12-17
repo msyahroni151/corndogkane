@@ -173,6 +173,7 @@ export function PayrollForm({
                 <option value="CANCELLED">Batalkan draft</option>
               </select>
             </label>
+            <label className="field mt-4">Catatan HR (opsional)<textarea name="processNote" maxLength={5000} rows={4} placeholder="Catatan proses atau penjelasan penyesuaian payroll" /><span className="text-xs text-slate-500">Dapat dilihat karyawan pada rincian payroll di halaman kedua slip.</span></label>
             <p className="mt-4 text-sm text-slate-500">
               Catat setelah gaji dibayar. Potongan kasbon, pengambilan bonus, dan potongan selisih
               setoran akan masuk ke riwayat.

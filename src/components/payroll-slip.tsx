@@ -1,3 +1,4 @@
+import { PayrollRecordDetail } from "@/components/payroll-record-detail";
 import type { Employee, Payroll } from "@/generated/prisma/client";
 import Image from "next/image";
 import Link from "next/link";
@@ -101,9 +102,11 @@ export function PayrollSlip({
         <Link href={backHref} className="button-secondary">
           Kembali ke Riwayat Gaji
         </Link>
+        <a href="#slip-utama" className="button-secondary">1 · Slip gaji</a>
+        <a href="#rincian-payroll" className="button-secondary">2 · Catatan & rincian</a>
         <MoneySlipPrint />
       </div>
-      <article className="money-slip-paper">
+      <article id="slip-utama" className="money-slip-paper">
         <header className="money-slip-header">
           <Image src="/corndog-kane-logo.png" alt="Corndog Kane" width={68} height={68} unoptimized />
           <div>
@@ -150,13 +153,12 @@ export function PayrollSlip({
             ["Atas Nama", employee.bankAccountName || "—"],
           ]} />
         </div>
-        {Array.isArray(payroll.details) && (payroll.details as unknown as PayLine[]).some(line => line.latenessReference) && <section className="payroll-slip-notes"><h2>Catatan HR · Absensi</h2>{(payroll.details as unknown as PayLine[]).filter(line => line.latenessReference).map((line, index) => <p key={index} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{line.date} · {line.outlet}<br />{line.latenessReference}</p>)}</section>}
-        {payroll.notes && <p className="payroll-slip-notes">{payroll.notes}</p>}
         <footer className="money-slip-signatures">
           <div><p>Dibuat oleh</p><strong>{preparedBy}</strong></div>
           <div><p>Diterima oleh</p><strong>{employee.fullName}</strong></div>
         </footer>
       </article>
+      <article id="rincian-payroll" className="money-slip-paper payroll-slip-appendix"><PayrollRecordDetail payroll={payroll} /></article>
     </main>
   );
 }

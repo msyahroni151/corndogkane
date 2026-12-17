@@ -1,4 +1,5 @@
 "use server";
+import { readPayrollNotes } from "@/lib/payroll-record-notes";
 import { latenessReference, latenessReviewsSelect } from "@/lib/lateness-review";
 import { isCurrentLedgerEntry } from "@/lib/bonus-period";
 import { allocateBusinessId } from "@/lib/business-id";
@@ -386,7 +387,10 @@ export async function createPayroll(
               createHash("sha256")
                 .update(JSON.stringify([source.hash, sales]))
                 .digest("hex"),
-            notes: "",
+            notes: JSON.stringify({ kind: "payroll-notes-v1", notes: "", balances: [
+              ...loans.map(loan => ({ category: "Kasbon", id: loan.id, date: displayDate(loan.date), before: loan.left, deduction: loanPayments[loan.id] ?? 0, remaining: loan.left - (loanPayments[loan.id] ?? 0) })),
+              ...settlementRows.map(review => ({ category: "Selisih setoran", id: review.id, date: displayDate(review.date), before: settlementLeft(review), deduction: settlementPayments[review.id] ?? 0, remaining: settlementLeft(review) - (settlementPayments[review.id] ?? 0) })),
+            ] }),
             createdById: user.id,
           },
         });
@@ -405,6 +409,8 @@ export async function decidePayroll(_: FormState, form: FormData): Promise<FormS
   const user = await requireAccess("payroll"),
     id = String(form.get("id") || ""),
     decision = String(form.get("decision") || "");
+  const processNote = String(form.get("processNote") || "").trim();
+  if (processNote.length > 5000) return { error: "Catatan maksimal 5.000 karakter." };
   if (!["PAID", "CANCELLED"].includes(decision)) return { error: "Keputusan tidak valid." };
   try {
     await getPrisma().$transaction(
@@ -484,6 +490,7 @@ export async function decidePayroll(_: FormState, form: FormData): Promise<FormS
           where: { id },
           data: {
             status: decision as "PAID" | "CANCELLED",
+            notes: JSON.stringify({ ...readPayrollNotes(row.notes), decisions: [...(readPayrollNotes(row.notes).decisions ?? []), { at: new Date().toISOString(), by: user.name, decision, note: processNote }] }),
             ...(decision === "PAID" ? { paidById: user.id, paidAt: new Date() } : {}),
           },
         });
