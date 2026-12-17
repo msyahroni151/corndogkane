@@ -17,9 +17,16 @@ export async function renderAttendancePhoto(bytes: Uint8Array, at: Date, name: s
   kind: string, gps: { latitude: number; longitude: number; locationAccuracy: number | null }, address: string,
   legacy = false) {
   try {
-    const base = await sharp(bytes, { limitInputPixels: 16000000 }).rotate().resize({ width: 960, height: 1280, fit: "inside", withoutEnlargement: true }).jpeg().toBuffer();
+    let base = await sharp(bytes, { limitInputPixels: 16000000 }).rotate().resize({ width: 960, height: 1280, fit: "inside", withoutEnlargement: true }).jpeg().toBuffer();
     const { width = 640, height = 480 } = await sharp(base).metadata();
     if (width < 320 || height < 240) throw new Error("small photo");
+    if (legacy) {
+      // Old captions are baked into the evidence. Soften only that existing band
+      // in the display copy; the stored original remains untouched.
+      const oldBand = Math.min(height, 150);
+      const softened = await sharp(base).extract({ left: 0, top: height - oldBand, width, height: oldBand }).blur(14).toBuffer();
+      base = await sharp(base).composite([{ input: softened, left: 0, top: height - oldBand }]).jpeg().toBuffer();
+    }
     const scale = width / 640;
     const font = Math.max(11, Math.round(19 * scale));
     const padding = Math.round(18 * scale);
@@ -32,25 +39,26 @@ export async function renderAttendancePhoto(bytes: Uint8Array, at: Date, name: s
     const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
     const parts = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "2-digit", month: "long", year: "numeric" }).formatToParts(at);
     const part = (type: string) => parts.find(value => value.type === type)?.value || "";
-    const date = `${part("day")}/${part("month")}/${part("year")}`;
+    const date = `${part("day")} ${part("month")} ${part("year")}`;
     const day = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", weekday: "long" }).format(at);
-    const addressLines = wrap(address, leftWidth, font);
-    const locationLines = wrap(location.slice(0, 100), leftWidth, font);
+    const addressFont = Math.max(10, Math.round(14 * scale));
+    const addressLines = wrap(address, leftWidth, addressFont);
+    const addressLineHeight = Math.round(addressFont * 1.4);
     const rightWidth = width * 0.35 - padding;
     const nameLines = wrap(name.slice(0, 100), rightWidth, font);
     const outletLines = wrap(location.slice(0, 100), rightWidth, font);
     const lineHeight = Math.round(font * 1.35);
     const topHeight = Math.round(100 * scale);
-    const band = Math.min(height, Math.max(legacy ? 150 : 0, topHeight + (addressLines.length + locationLines.length + 3) * lineHeight, (nameLines.length + outletLines.length + 3) * lineHeight + padding * 2));
+    const band = Math.min(height, Math.max(legacy ? 150 : 0, topHeight + (addressLines.length + 1) * addressLineHeight + padding * 2, (nameLines.length + outletLines.length + 3) * lineHeight + padding * 2));
     const text = (value: string, x: number, y: number, size = font, extra = "") => `<text x="${x}" y="${y}" fill="white" font-family="Arial,sans-serif" font-size="${size}" ${extra}>${escape(value)}</text>`;
     let y = topHeight;
-    const left = [...addressLines, ...locationLines, `${gps.latitude.toFixed(6)}, ${gps.longitude.toFixed(6)}`, gps.locationAccuracy === null ? "Akurasi GPS tidak tercatat" : `GPS ±${Math.round(gps.locationAccuracy)} m`].map(value => { const line = text(value, padding, y); y += lineHeight; return line; }).join("");
+    const left = [...addressLines, `${gps.latitude.toFixed(6)}, ${gps.longitude.toFixed(6)}`].map(value => { const line = text(value, padding, y, addressFont); y += addressLineHeight; return line; }).join("");
     const right = [kind === "IN" ? "MASUK" : "PULANG", ...nameLines, ...outletLines];
     const rightStart = band - padding - (right.length - 1) * lineHeight - Math.round(12 * scale);
     const timeSize = Math.round(62 * scale);
     const dateSize = Math.max(10, Math.round(17 * scale));
     const divider = Math.round(198 * scale);
-    const overlay = Buffer.from(`<svg width="${width}" height="${band}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#000" stop-opacity="0.08"/><stop offset="1" stop-color="#000" stop-opacity="0.7"/></linearGradient></defs><rect width="100%" height="100%" fill="${legacy ? "#102e26" : "url(#shade)"}"/>${text(time, padding, Math.round(70 * scale), timeSize)}<path d="M${divider} ${padding}V${Math.round(77 * scale)}" stroke="#f7d56c" stroke-width="${Math.max(2, 3 * scale)}"/>${text(date, divider + padding, Math.round(36 * scale), dateSize)}${text(day, divider + padding, Math.round(67 * scale), dateSize)}${left}${right.map((value, index) => text(value, width - padding, rightStart + index * lineHeight, font, 'text-anchor="end" font-weight="bold"')).join("")}${text("© OpenStreetMap", padding, band - Math.round(7 * scale), Math.max(8, Math.round(10 * scale)))}</svg>`);
+    const overlay = Buffer.from(`<svg width="${width}" height="${band}" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#102e26" stop-opacity="0.04"/><stop offset="1" stop-color="#102e26" stop-opacity="0.48"/></linearGradient></defs><rect width="100%" height="100%" fill="url(#shade)"/>${text(time, padding, Math.round(70 * scale), timeSize)}<path d="M${divider} ${padding}V${Math.round(77 * scale)}" stroke="#f7d56c" stroke-width="${Math.max(2, 3 * scale)}"/>${text(date, divider + padding, Math.round(36 * scale), dateSize)}${text(day, divider + padding, Math.round(67 * scale), dateSize)}${left}${right.map((value, index) => text(value, width - padding, rightStart + index * lineHeight, font, 'text-anchor="end" font-weight="bold"')).join("")}${text("© OpenStreetMap", padding, band - Math.round(7 * scale), Math.max(8, Math.round(10 * scale)))}</svg>`);
     return await sharp(base).composite([{ input: overlay, gravity: "south" }]).jpeg({ quality: 82 }).toBuffer();
   } catch {
     throw new PortalInputError("Foto tidak dapat diproses. Ambil ulang dengan kamera.");
