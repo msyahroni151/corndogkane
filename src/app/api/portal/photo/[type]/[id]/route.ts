@@ -1,8 +1,9 @@
+import { legacyAttendanceDisplay, isLegacyAttendancePhoto } from "@/lib/legacy-attendance-photo";
 import { openPrivate } from "@/lib/private-data";
 import { currentUser } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
 export async function GET(
-  _: Request,
+  req: Request,
   { params }: { params: Promise<{ type: string; id: string }> },
 ) {
   const user = await currentUser();
@@ -26,13 +27,22 @@ export async function GET(
         })
       : await db.portalCapture.findFirst({
           where: { id, ...(reviewer ? {} : { employeeId: user.employeeId! }) },
-          select: { employeeId: true, facePhoto: true, cartPhoto: true },
+          select: { id: true, employeeId: true, facePhoto: true, cartPhoto: true, method: true, capturedAt: true, kind: true, latitude: true, longitude: true, locationAccuracy: true,
+            employee: { select: { employeeCode: true, fullName: true } },
+            schedule: { select: { outletName: true, location: true } },
+          },
         });
   if (!record) return new Response(null, { status: 404 });
   const bytes =
     "photo" in record ? record.photo : type === "cart" ? record.cartPhoto : record.facePhoto;
   if (!bytes) return new Response(null, { status: 404 });
-  return new Response(new Uint8Array(openPrivate(bytes, "portal-photo", true)), {
+  const original = openPrivate(bytes, "portal-photo", true);
+  let display = original;
+  if (type === "cart" && !("photo" in record) && !new URL(req.url).searchParams.has("original") && isLegacyAttendancePhoto(record)) {
+    try { display = await legacyAttendanceDisplay(original, record); }
+    catch { /* The original evidence remains available even if rendering fails. */ }
+  }
+  return new Response(new Uint8Array(display), {
     headers: {
       "Content-Type": "image/jpeg",
       "Cache-Control": "private, no-store",
