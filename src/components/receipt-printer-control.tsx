@@ -8,15 +8,16 @@ export function ReceiptPrinterControl() {
     update(); window.addEventListener("ck:thermal-printer-change", update);
     return () => window.removeEventListener("ck:thermal-printer-change", update);
   }, []);
-  if (!supported) return null;
   return <div className="flex max-w-sm flex-col gap-1 text-xs">
     <button type="button" disabled={pending} className="button-secondary" onClick={async () => {
       setPending(true); setError("");
-      try { if (enabled) disableThermalPrinter(); else await connectThermalPrinter(); }
+      try {
+        if (!supported) throw Error("Koneksi printer langsung belum didukung browser ini. Untuk RPP02N lewat Bluetooth di laptop, pasangkan printer terlebih dahulu di pengaturan Bluetooth, lalu buka POS menggunakan Chrome atau Edge. Jika tersedia melalui USB, pilih port printer yang sesuai. Chrome Android belum mendukung koneksi serial ini.");
+        if (enabled) disableThermalPrinter(); else await connectThermalPrinter(); }
       catch (reason) { if (!(reason instanceof DOMException && reason.name === "NotFoundError")) setError(reason instanceof Error ? reason.message : "Printer belum tersambung."); }
       finally { setPending(false); }
-    }}>{pending ? "Menghubungkan..." : enabled ? "Printer Langsung Aktif" : "Sambungkan Printer"}</button>
-    {enabled && <span className="text-emerald-700">Sesuai preview · panjang otomatis · ruang sobek 1,5 cm</span>}
+    }}>{pending ? "Menghubungkan..." : enabled ? "Putuskan Printer" : "Sambungkan Printer"}</button>
+    {enabled ? <span className="text-emerald-700">Printer dipilih · struk 58 mm</span> : <span className="text-slate-500">Bluetooth / USB · pilih RPP02N pada daftar perangkat</span>}
     {error && <span role="alert" className="text-red-700">{error}</span>}
   </div>;
 }
