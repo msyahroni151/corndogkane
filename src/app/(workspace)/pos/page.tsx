@@ -1,3 +1,4 @@
+import { headers } from "next/headers";
 import { canManageOutletSales } from "@/lib/sale-authority";
 import { loadReceiptTemplates } from "@/lib/receipt-template-data";
 import { hasAction } from "@/lib/permission-actions";
@@ -19,6 +20,9 @@ export default async function PosPage({
 }) {
   const user = await requireAccess("pos");
   const query = await searchParams;
+  const host = (await headers()).get("host") || "";
+  const allowLocalTest = process.env.HRIS_LOCAL_MODE === "1" && process.env.RENDER !== "true" &&
+    /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) && user.roleSystemKey === "OWNER";
   const db = getPrisma(),
     today = todayWib(),
     canManage = canManageOutletSales(user);
@@ -91,6 +95,7 @@ export default async function PosPage({
   return (
     <>
       <PosCashier
+        allowLocalTest={allowLocalTest}
         catalog={catalog}
         crews={crews}
         today={today}

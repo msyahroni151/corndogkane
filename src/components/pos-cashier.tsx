@@ -68,7 +68,9 @@ export function PosCashier({
   today,
   employeeId,
   initialOutletId,
+  allowLocalTest = false,
 }: {
+  allowLocalTest?: boolean;
   catalog: PosProduct[];
   crews: { id: string; name: string; outletIds: string[] }[];
   today: string;
@@ -102,6 +104,8 @@ export function PosCashier({
   const [cart, setCart] = useState<CartItem[]>([]);
   const [menuOptions, setMenuOptions] = useState<{ productId: string; quantity: number; customization?: PosCustomization; editKey?: string } | null>(null);
   const [quantities, setQuantities] = useState<Record<string, string>>({});
+  // Reset menu quantities on entry and after development refreshes.
+  useEffect(() => { setQuantities({}); }, []);
   const [method, setMethod] = useState<PaymentMethod>("TUNAI");
   const [outletId, setOutletId] = useState(initialOutletId || outlets[0]?.id || "");
   const [now, setNow] = useState<Date | null>(null);
@@ -249,10 +253,17 @@ export function PosCashier({
     total > 0 &&
     cart.length > 0 &&
     !!outlet &&
-    !!crewId;
+    (!!crewId || allowLocalTest);
   const canPay = canCheckout && (method !== "TUNAI" || validCash);
+  function adjustQuantity(productId: string, delta: number) {
+    setQuantities(previous => {
+      const parsed = Number(previous[productId] || "0");
+      const current = Number.isFinite(parsed) ? Math.trunc(parsed) : 0;
+      return { ...previous, [productId]: String(Math.max(0, Math.min(100, current + delta))) };
+    });
+  }
   function add(productId: string) {
-    const quantity = Number(quantities[productId] || "1");
+    const quantity = Number(quantities[productId] || "0");
     const existing = cart.filter(item => item.productId === productId).reduce((n, item) => n + item.quantity, 0);
     if (!Number.isInteger(quantity) || quantity < 1 || quantity + existing > 100) {
       setError("Jumlah harus 1–100 per menu, termasuk yang ada di keranjang.");
@@ -270,6 +281,7 @@ export function PosCashier({
     const existing = remaining.find(row => customizationKey(row) === key);
     if (!existing && remaining.length >= 50) return "Maksimal 50 pilihan menu di satu transaksi.";
     setCart(existing ? remaining.map(row => customizationKey(row) === key ? { ...row, quantity: row.quantity + quantity } : row) : menuOptions.editKey ? cart.map(row => customizationKey(row) === menuOptions.editKey ? item : row) : [...remaining, item]);
+    if (!menuOptions.editKey) setQuantities(previous => ({ ...previous, [item.productId]: "0" }));
     setError("");
   }
   function change(key: string, delta: number) {
@@ -329,6 +341,22 @@ export function PosCashier({
     setPending(true);
     setError("");
     try {
+      if (allowLocalTest && !crewId && !attempt.current) {
+        const timestamp = new Date();
+        const id = "TEST-" + crypto.randomUUID();
+        setReceipt({ id, outletId: outlet.id, outlet: outlet.name, cashier: userName,
+          dateISO: timestamp.toISOString(), date: new Intl.DateTimeFormat("id-ID", { timeZone: APP_TIME_ZONE, dateStyle: "medium", timeStyle: "short" }).format(timestamp) + " WIB",
+          kind: "CUSTOMER", preview: true, print: shouldPrint, method, total, received: method === "TUNAI" ? received : total,
+          items: cart.map(item => { const product = catalog.find(row => row.id === item.productId)!; return {
+            name: product.name, quantity: item.quantity,
+            price: customizedPrice({ name: product.name, price: productPrice(product, method) }, item.customization, catalog.map(row => ({ name: row.name, price: productPrice(row, method) }))),
+            addons: customizationLabels(item.customization).map(name => ({ name })),
+          }; }),
+        });
+        setOpen(false); setCart([]); setCash(""); setQuantities({});
+        notifySuccess("Simulasi pembayaran selesai. Transaksi uji tidak dicatat ke omzet atau payroll.");
+        return;
+      }
       const body = attempt.current || {
         key:
           savedId && /^[A-F0-9-]{36}$/.test(savedId.slice(6))
@@ -536,15 +564,17 @@ export function PosCashier({
                   <p className="mt-2 text-sm font-bold text-emerald-700">
                     {rupiah(productPrice(product, method))}
                   </p>
-                  <div className="mt-2 flex gap-2">
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    <div className="pos-quantity-stepper" role="group" aria-label={`Atur jumlah ${product.name}`}>
+                    <button type="button" className="pos-quantity-step" aria-label={`Kurangi jumlah ${product.name}`} disabled={Number(quantities[product.id] || "0") <= 0} onClick={() => adjustQuantity(product.id, -1)}>−</button>
                     <input
                       aria-label={`Jumlah ${product.name}`}
                       type="number"
-                      min={1}
+                      min={0}
                       max={100}
                       step={1}
                       placeholder="Qty"
-                      value={quantities[product.id] ?? ""}
+                      value={quantities[product.id] ?? "0"}
                       onChange={(event) =>
                         setQuantities((previous) => ({
                           ...previous,
@@ -553,6 +583,8 @@ export function PosCashier({
                       }
                       className="pos-quantity-input"
                     />
+                    <button type="button" className="pos-quantity-step" aria-label={`Tambah jumlah ${product.name}`} disabled={Number(quantities[product.id] || "0") >= 100} onClick={() => adjustQuantity(product.id, 1)}>+</button>
+                    </div>
                     <button
                       type="button"
                       aria-label={`Tambahkan ${product.name}`}
@@ -764,7 +796,7 @@ export function PosCashier({
               </p>
             )}
 
-            <p className="pos-checkout-caption">Periksa pembayaran sebelum menyimpan transaksi untuk {userName}.</p>
+            <p className="pos-checkout-caption">{allowLocalTest && !crewId ? "Mode uji lokal superadmin: simulasi pembayaran dan cetak contoh. Tidak dicatat ke omzet atau payroll." : `Periksa pembayaran sebelum menyimpan transaksi untuk ${userName}.`}</p>
           </div>
           <footer className="pos-checkout-footer"><button type="button" className="button-primary" disabled={pending || (!canPay && !retrying)} onClick={() => void finish(true)}>{pending ? "Menyimpan…" : "Simpan & Print Struk"}</button><button type="button" className="button-secondary" disabled={pending || (!canPay && !retrying)} onClick={() => void finish(false)}>{pending ? "Menyimpan…" : "Simpan Tanpa Struk"}</button></footer>
         </dialog>

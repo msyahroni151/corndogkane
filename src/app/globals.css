@@ -991,3 +991,11 @@ select:not([multiple])[size="1"] {
 }
 .button-primary.button-danger { background: #dc2626; }
 .button-primary.button-danger:hover { background: #b91c1c; }
+
+.pos-quantity-stepper { display: flex; align-items: stretch; gap: 4px; flex-shrink: 0; }
+.pos-quantity-step { width: 34px; min-height: 40px; border: 1px solid #dce6df; border-radius: 8px; background: #f1f6f2; color: #315b42; font-size: 20px; font-weight: 600; touch-action: manipulation; }
+.pos-quantity-step:hover:not(:disabled) { background: #e0ece2; }
+.pos-quantity-step:disabled { opacity: .4; cursor: default; }
+.pos-quantity-stepper .pos-quantity-input { width: 48px; min-width: 0; text-align: center; appearance: textfield; -moz-appearance: textfield; }
+.pos-quantity-stepper .pos-quantity-input::-webkit-inner-spin-button,
+.pos-quantity-stepper .pos-quantity-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
