@@ -1,4 +1,8 @@
 "use client";
+import { supportsBluetoothPrinter, bluetoothPrinterConnected, connectBluetoothPrinter, disconnectBluetoothPrinter, writeBluetoothReceipt } from "@/lib/thermal-bluetooth";
+const modeKey = "ck:thermal-printer-mode";
+const bluetoothMode = () => { try { return localStorage.getItem(modeKey) === "ble"; } catch { return false; } };
+export const thermalPrinterConnected = () => bluetoothMode() ? bluetoothPrinterConnected() : thermalPrinterEnabled();
 type SerialPort = {
   writable: WritableStream<Uint8Array> | null;
   open(options: { baudRate: number; flowControl: "none" }): Promise<void>;
@@ -9,20 +13,28 @@ const storageKey = "ck:thermal-printer-serial";
 let port: SerialPort | undefined;
 let busy = false;
 const serial = () => (navigator as Navigator & { serial?: Serial }).serial;
-export const supportsThermalPrinter = () => typeof navigator !== "undefined" && !!serial();
+export const supportsThermalPrinter = () => typeof navigator !== "undefined" && (!!serial() || supportsBluetoothPrinter());
 export const thermalPrinterEnabled = () => { try { return localStorage.getItem(storageKey) === "1"; } catch { return false; } };
 export async function connectThermalPrinter() {
+  if (busy) throw Error("Tunggu pengiriman struk selesai sebelum mengganti printer.");
+  if (supportsBluetoothPrinter() && (/Android/i.test(navigator.userAgent) || !serial())) {
+    await connectBluetoothPrinter();
+    localStorage.setItem(modeKey, "ble"); localStorage.setItem(storageKey, "1");
+    window.dispatchEvent(new Event("ck:thermal-printer-change")); return;
+  }
   const api = serial();
   if (!api) throw Error("Cetak Bluetooth langsung ini memerlukan Chrome/Edge di laptop. Browser ini belum mendukung koneksi serial.");
   const chosen = await api.requestPort();
   await chosen.open({ baudRate: 460800, flowControl: "none" });
   try { await chosen.close(); } catch { /* A disconnected port must be selected again. */ }
+  disconnectBluetoothPrinter(); localStorage.setItem(modeKey, "serial");
   port = chosen;
   localStorage.setItem(storageKey, "1");
   window.dispatchEvent(new Event("ck:thermal-printer-change"));
 }
 export function disableThermalPrinter() {
   if (busy) throw Error("Tunggu pengiriman struk selesai sebelum mengganti printer.");
+  disconnectBluetoothPrinter(); localStorage.removeItem(modeKey);
   port = undefined; localStorage.removeItem(storageKey);
   window.dispatchEvent(new Event("ck:thermal-printer-change"));
 }
@@ -33,6 +45,7 @@ export async function sendThermalReceipt(bytes: Uint8Array) {
   let writer: WritableStreamDefaultWriter<Uint8Array> | undefined;
   let sent = false;
   try {
+    if (bluetoothMode()) { await writeBluetoothReceipt(bytes, () => { sent = true; }); return; }
     const api = serial();
     if (!api) throw Error("Browser belum mendukung printer langsung.");
     target = port;
