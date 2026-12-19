@@ -1,3 +1,5 @@
+import { RequestNotifications } from "@/components/request-notifications";
+import { loadRequestNotifications } from "@/lib/request-notifications";
 import Link from "next/link";
 import { APP_TIME_ZONE } from "@/lib/local-date";
 import { getPrisma } from "@/lib/db";
@@ -19,6 +21,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
     user.roleSystemKey === "OWNER"
       ? await getPrisma().securityAlert.count({ where: { acknowledgedAt: null } })
       : 0;
+  const notifications = await loadRequestNotifications(user);
   const portalOnly = user.permissions.length === 1 && user.permissions[0] === "portal-karyawan";
   return (
     <SidebarShell>
@@ -75,6 +78,7 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
                   <p className="mt-0.5 text-[10px] text-slate-400">{user.roleName}</p>
                 </div>
               </div>
+              <RequestNotifications initial={notifications} />
               <Link href="/keamanan" className="button-secondary">
                 Keamanan
                 {alertCount > 0 && (
