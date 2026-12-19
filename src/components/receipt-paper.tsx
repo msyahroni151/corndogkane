@@ -2,8 +2,9 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { thermalReceipt } from "@/lib/thermal-receipt";
 import { receiptCanvas, rasterReceiptBytes } from "@/lib/receipt-raster";
-import { sendThermalReceipt, thermalPrinterEnabled } from "@/lib/thermal-printer";
+import { sendThermalReceipt, thermalPrinterEnabled, thermalPrinterUsesText, thermalLogo } from "@/lib/thermal-printer";
 import {
   receiptDate,
   receiptMoney,
@@ -184,7 +185,7 @@ export function PrintableReceipt({
   const job = useRef({ settings, data, kind });
   job.current = { settings, data, kind };
   useEffect(() => {
-    const { settings } = job.current;
+    const { settings, data, kind } = job.current;
     if (printed.current === printKey || !ref.current) return;
     setError("");
     setStatus("Menyiapkan struk…");
@@ -195,9 +196,20 @@ export function PrintableReceipt({
       if (thermalPrinterEnabled()) {
         const article = element.querySelector<HTMLElement>("article");
         if (!article) throw Error("Pratinjau struk belum siap.");
-        const canvas = await receiptCanvas(article, settings.paperWidth);
+        let bytes: Uint8Array;
+        if (thermalPrinterUsesText()) {
+          // Keep the printer's text engine for BLE; only logo and QRIS remain small images.
+          const logo = settings.showLogo ? await thermalLogo(settings.logoUrl) : undefined;
+          const qr = data.method === "QRIS" && kind === "CUSTOMER" && data.qrisImageUrl
+            ? await thermalLogo(data.qrisImageUrl, 256, 512) : undefined;
+          if (data.method === "QRIS" && kind === "CUSTOMER" && data.qrisImageUrl && !qr)
+            throw Error("Gambar QRIS gagal dimuat. Cetak ulang setelah koneksi tersedia.");
+          bytes = thermalReceipt(settings, data, kind, logo, qr);
+        } else {
+          const canvas = await receiptCanvas(article, settings.paperWidth);
+          bytes = rasterReceiptBytes(canvas);
+        }
         if (cancelled) return;
-        const bytes = rasterReceiptBytes(canvas);
         if (cancelled || printed.current === printKey) return;
         printed.current = printKey;
         setStatus("Mengirim struk ke printer…");

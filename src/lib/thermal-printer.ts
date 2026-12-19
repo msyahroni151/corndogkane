@@ -2,6 +2,7 @@
 import { supportsBluetoothPrinter, bluetoothPrinterConnected, connectBluetoothPrinter, disconnectBluetoothPrinter, writeBluetoothReceipt } from "@/lib/thermal-bluetooth";
 const modeKey = "ck:thermal-printer-mode";
 const bluetoothMode = () => { try { return localStorage.getItem(modeKey) === "ble"; } catch { return false; } };
+export const thermalPrinterUsesText = () => bluetoothMode();
 export const thermalPrinterConnected = () => bluetoothMode() ? bluetoothPrinterConnected() : thermalPrinterEnabled();
 type SerialPort = {
   writable: WritableStream<Uint8Array> | null;
@@ -72,13 +73,13 @@ export async function sendThermalReceipt(bytes: Uint8Array) {
     busy = false;
   }
 }
-export async function thermalLogo(url: string): Promise<Uint8Array | undefined> {
+export async function thermalLogo(url: string, imageWidth = 96, maxHeight = 192): Promise<Uint8Array | undefined> {
   if (!url) return;
   try {
     const image = new Image(); image.crossOrigin = "anonymous";
     image.src = url;
     await Promise.race([image.decode(), new Promise((_, reject) => setTimeout(() => reject(Error("Logo timeout")), 3000))]);
-    const width = 96, height = Math.max(1, Math.min(192, Math.round(width * image.naturalHeight / image.naturalWidth)));
+    const width = imageWidth, height = Math.max(1, Math.min(maxHeight, Math.round(width * image.naturalHeight / image.naturalWidth)));
     const canvas = document.createElement("canvas"); canvas.width = width; canvas.height = height;
     const context = canvas.getContext("2d"); if (!context) return;
     context.fillStyle = "white"; context.fillRect(0, 0, width, height); context.drawImage(image, 0, 0, width, height);

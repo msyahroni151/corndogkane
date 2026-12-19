@@ -1,7 +1,7 @@
 import { receiptDate, receiptMoney, type ReceiptData, type ReceiptKind, type ReceiptSettings } from "@/lib/receipt-templates";
 
 // Font A stays 12 x 24 dots regardless of the number of order lines.
-export function thermalReceipt(settings: ReceiptSettings, data: ReceiptData, kind: ReceiptKind = "CUSTOMER", logo?: Uint8Array) {
+export function thermalReceipt(settings: ReceiptSettings, data: ReceiptData, kind: ReceiptKind = "CUSTOMER", logo?: Uint8Array, qris?: Uint8Array) {
   const headDots = settings.paperWidth === 58 ? 384 : 576;
   // Leave one character clear of the head's edge to avoid firmware auto-wrap.
   const columns = headDots / 12 - 1;
@@ -62,7 +62,8 @@ export function thermalReceipt(settings: ReceiptSettings, data: ReceiptData, kin
   if (logo) { command(27, 97, 1); bytes.push(...logo); command(10); }
   command(27, 69, 1, 29, 33, 16); text(settings.brand, true, Math.floor(columns / 2)); command(29, 33, 0, 27, 69, 0);
   if (settings.showOutlet && data.outlet) text(data.outlet, true);
-  if (settings.address) text(settings.address, true);
+  const address = data.outletAddress === undefined ? settings.address : data.outletAddress?.trim();
+  if (address) text(address, true);
   if (settings.phone) text("Telp. " + settings.phone, true);
   if (settings.email) text(settings.email, true);
   if (settings.website) text(settings.website, true);
@@ -98,6 +99,11 @@ export function thermalReceipt(settings: ReceiptSettings, data: ReceiptData, kin
       if (settings.showTax && typeof data.tax === "number") row(settings.taxLabel || "Pajak", money(data.tax));
       row("Total", money(data.total), true); row("Bayar (" + data.method + ")", money(data.received)); row("Kembali", money(Math.max(0, data.received - data.total)));
     }
+  }
+  if (qris && data.method === "QRIS" && kind === "CUSTOMER") {
+    rule(); text("Scan QRIS untuk pembayaran", true);
+    command(27, 97, 1); bytes.push(...qris); command(10);
+    text(data.outlet, true); text("Pastikan penerima dan nominal sesuai.", true);
   }
   if (settings.showLoyalty && typeof data.loyaltyEarned === "number") row("Poin diperoleh", String(data.loyaltyEarned));
   if (settings.showLoyalty && typeof data.loyaltyBalance === "number") row("Total poin", String(data.loyaltyBalance));
