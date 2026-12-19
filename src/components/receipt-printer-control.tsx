@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { connectThermalPrinter, disableThermalPrinter, supportsThermalPrinter, thermalPrinterConnected } from "@/lib/thermal-printer";
+import { connectThermalPrinter, sendThermalReceipt, disableThermalPrinter, supportsThermalPrinter, thermalPrinterConnected } from "@/lib/thermal-printer";
 export function ReceiptPrinterControl() {
   const [supported, setSupported] = useState(false), [enabled, setEnabled] = useState(false), [pending, setPending] = useState(false), [error, setError] = useState("");
   useEffect(() => {
@@ -18,6 +18,12 @@ export function ReceiptPrinterControl() {
       finally { setPending(false); }
     }}>{pending ? "Menghubungkan..." : enabled ? "Putuskan Printer" : "Sambungkan Printer"}</button>
     {enabled ? <span className="text-emerald-700">Printer tersambung · struk 58 mm</span> : <span className="text-slate-500">Pilih RPP02N · aktifkan Bluetooth printer</span>}
+    {enabled && <button type="button" disabled={pending} className="button-secondary" onClick={async () => {
+      setPending(true); setError("");
+      try { await sendThermalReceipt(new Uint8Array([27,64,...new TextEncoder().encode("CORNDOG KANE\nTES PRINTER\nBluetooth / USB OK\n\n\n")])); }
+      catch(reason) { setError(reason instanceof Error ? reason.message : "Tes cetak belum berhasil."); }
+      finally { setPending(false); }
+    }}>Tes Printer</button>}
     {error && <span role="alert" className="text-red-700">{error}</span>}
   </div>;
 }

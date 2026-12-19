@@ -178,10 +178,16 @@ export function PrintableReceipt({
 }) {
   const ref = useRef<HTMLDivElement>(null),
     printed = useRef(""),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [status, setStatus] = useState(""),
+    [retry, setRetry] = useState(0);
+  const job = useRef({ settings, data, kind });
+  job.current = { settings, data, kind };
   useEffect(() => {
+    const { settings } = job.current;
     if (printed.current === printKey || !ref.current) return;
-    printed.current = printKey;
+    setError("");
+    setStatus("Menyiapkan struk…");
     let cancelled = false;
     async function print() {
       const element = ref.current;
@@ -191,7 +197,12 @@ export function PrintableReceipt({
         if (!article) throw Error("Pratinjau struk belum siap.");
         const canvas = await receiptCanvas(article, settings.paperWidth);
         if (cancelled) return;
-        await sendThermalReceipt(rasterReceiptBytes(canvas));
+        const bytes = rasterReceiptBytes(canvas);
+        if (cancelled || printed.current === printKey) return;
+        printed.current = printKey;
+        setStatus("Mengirim struk ke printer…");
+        await sendThermalReceipt(bytes);
+        if (!cancelled) setStatus("Data struk terkirim. Periksa hasil pada printer.");
         return;
       }
       const qr = element.querySelector<HTMLImageElement>('img[alt="Kode QRIS outlet"]');
@@ -235,22 +246,20 @@ export function PrintableReceipt({
       await new Promise<void>((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       );
-      if (!cancelled) window.print();
+      if (!cancelled && printed.current !== printKey) { printed.current = printKey; window.print(); setStatus(""); }
     }
-    print().catch((reason) =>
-      setError(reason instanceof Error ? reason.message : "Struk belum dapat dicetak. Periksa koneksi printer dan coba kembali."),
-    );
+    print().catch((reason) => {
+      printed.current = "";
+      if (!cancelled) { setStatus(""); setError(reason instanceof Error ? reason.message : "Struk belum dapat dicetak. Periksa koneksi printer dan coba kembali."); }
+    });
     return () => {
       cancelled = true;
     };
-  }, [printKey, settings, data, kind]);
+  }, [printKey, retry]);
   return (
     <>
-      {error && (
-        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      {status && <p role="status" className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">{status}</p>}
+      {error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700"><p>{error}</p><p className="mt-2 text-xs">Transaksi sudah disimpan. Periksa kertas sebelum mencetak ulang; tidak perlu menyimpan pesanan lagi.</p><button type="button" className="button-secondary mt-3" onClick={() => setRetry(value => value + 1)}>Cetak Ulang</button></div>}
       {createPortal(
         <div ref={ref} id="pos-print-receipt" className="pos-print-receipt">
           <ReceiptPaper settings={settings} data={data} kind={kind} />
