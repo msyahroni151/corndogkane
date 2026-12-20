@@ -24,11 +24,13 @@ export function Navigation({ permissions, canPreviewEmployees = false }: { permi
     pathname.startsWith("/portal-karyawan") && canPreviewEmployees
       ? query.get("employee")
       : null;
-  const active = activeMainMenu(pathname);
+  const active = pathname === "/stok-inventory" && query.get("tab") === "master"
+    ? "/stok-inventory?tab=master"
+    : activeMainMenu(pathname);
   const [expanded, setExpanded] = useState(false);
   const allowed = (href: string) => {
     if (href === "/portal-karyawan/persetujuan" && permissions.includes("portal-karyawan")) return true;
-    const key = permissionForPath(href);
+    const key = permissionForPath(href.split("?")[0]);
     return key ? permissions.includes(key) : false;
   };
   const visibleNightOperations = nightOperationsMenu.filter((item) => allowed(item.href));

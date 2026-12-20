@@ -43,6 +43,7 @@ export const relationMenu: MenuItem[] = [{ href: "/pelanggan", name: "Pelanggan"
 export const inventoryMenu: MenuItem[] = [
   { href: "/dashboard-inventory", name: "Dashboard", icon: "dashboard" },
   { href: "/supplier", name: "Supplier", icon: "truck" },
+  { href: "/stok-inventory?tab=master", name: "Master Gudang", icon: "box" },
   { href: "/barang-masuk", name: "Barang Masuk", icon: "package-in" },
   { href: "/stok-inventory", name: "Stok & Inventori", icon: "boxes" },
   { href: "/produksi-gudang", name: "Produksi Gudang", icon: "box" },
