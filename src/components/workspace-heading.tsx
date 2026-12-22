@@ -2,6 +2,7 @@
 import { usePathname } from "next/navigation";
 import { UiIcon, type IconName } from "@/components/ui-icon";
 const headings: Record<string, { title: string; description: string; icon: IconName }> = {
+  "/master-gudang": { title: "Master Gudang", description: "Kelola barang gudang, satuan, kemasan pembelian, dan konversinya.", icon: "box" },
   "/menu-utama/dashboard": {
     title: "Dashboard",
     description: "Ringkasan bisnis, perkembangan outlet, dan informasi yang perlu ditindaklanjuti.",

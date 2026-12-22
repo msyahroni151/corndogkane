@@ -1,6 +1,5 @@
 export const inventoryTabs = [
   { key: "stock", name: "Stok & Batch", icon: "boxes" },
-  { key: "master", name: "Master Barang Gudang", icon: "box" },
   { key: "susut", name: "Susut", icon: "alert" },
   { key: "opname", name: "Hitung Stok", icon: "check" },
 ] as const;

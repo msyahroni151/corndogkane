@@ -1,3 +1,4 @@
+import { hasAction } from "@/lib/permission-actions";
 import SearchForm from "next/form";
 import { lifecycleCounts, permanentDeletionReason } from "@/lib/inventory-item-lifecycle";
 import Link from "next/link";
@@ -82,8 +83,10 @@ function quantities(rows: { quantity: number; unit: string }[], fallbackUnit = "
 export default async function InventoryWorkspace({
   searchParams,
   menuSettings = false,
+  warehouseMaster = false,
 }: {
   menuSettings?: boolean;
+  warehouseMaster?: boolean;
   searchParams: Promise<{
     tab?: string;
     mode?: string;
@@ -91,18 +94,19 @@ export default async function InventoryWorkspace({
     group?: string;
     stage?: string;
     recipeKind?: string;
+    kind?: string;
     q?: string;
     from?: string;
     to?: string;
     saved?: string;
   }>;
 }) {
-  await requireAccess(menuSettings ? "setting-menu" : "stok-inventory");
-  const tabs = menuSettings ? settingMenuTabs : inventoryTabs;
-  const basePath = menuSettings ? "/setting-menu" : "/stok-inventory";
+  const user = await requireAccess(menuSettings ? "setting-menu" : "stok-inventory");
+  const tabs = warehouseMaster ? [{ key: "master", name: "Master Barang Gudang", icon: "box" as const }] : menuSettings ? settingMenuTabs : inventoryTabs;
+  const basePath = warehouseMaster ? "/master-gudang" : menuSettings ? "/setting-menu" : "/stok-inventory";
   const query = await searchParams,
     today = todayWib(),
-    tab = tabs.some((t) => t.key === query.tab) ? query.tab! : tabs[0].key,
+    tab = warehouseMaster ? "master" : tabs.some((t) => t.key === query.tab) ? query.tab! : tabs[0].key,
     mode = query.mode === "harian" ? "harian" : "prep",
     q = typeof query.q === "string" ? query.q.trim().slice(0, 150) : "",
     status = typeof query.status === "string" ? query.status : "",
@@ -236,6 +240,21 @@ export default async function InventoryWorkspace({
       to,
       ...patch,
     });
+  const masterKind = warehouseKinds.find(kind => kind === query.kind);
+  const masterItems = items.filter(item => warehouseKinds.some(kind => kind === item.kind));
+  const masterStatus = status === "active" || status === "inactive" ? status : "";
+  const masterHref = (kind: string) => {
+    const params = new URLSearchParams();
+    if (kind) params.set("kind", kind);
+    if (q) params.set("q", q);
+    if (masterStatus) params.set("status", masterStatus);
+    return "/master-gudang" + (params.size ? "?" + params : "");
+  };
+  const visibleMasterItems = masterItems.filter(item =>
+    (!masterKind || item.kind === masterKind) &&
+    (!q || item.name.toLocaleLowerCase("id").includes(q.toLocaleLowerCase("id"))) &&
+    (!masterStatus || item.active === (masterStatus === "active"))
+  );
   const raw = items.filter((i) => warehouseKinds.some((k) => k === i.kind)),
     warehouseList = raw.filter(
       (item) =>
@@ -404,7 +423,7 @@ export default async function InventoryWorkspace({
       {(tab === "stock" || tab === "master") && (
         <>
           <FormDialog title="Tambah Barang Gudang" trigger="+ Tambah Barang Gudang">
-            <InventoryCatalogForm kind={stage} warehouse ingredients={ingredients} units={savedUnits} successRoute={tab==="master"?"/stok-inventory?tab=master":undefined} />
+            <InventoryCatalogForm kind={stage} warehouse ingredients={ingredients} units={savedUnits} successRoute={tab==="master"?"/master-gudang":undefined} />
           </FormDialog>
           {tab === "stock" && <><InventorySyncButton />
           <FormDialog title="Catat Koreksi Stok" trigger="Catat Koreksi">
@@ -462,7 +481,14 @@ export default async function InventoryWorkspace({
           {actions}
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[#dbe7df]">
+      {warehouseMaster ? <div aria-label="Ringkasan master gudang" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[{ label: "Total Barang", count: masterItems.length, icon: "boxes" as const }, ...warehouseKinds.map(kind => ({ label: warehouseKindNames[kind], count: masterItems.filter(item => item.kind === kind).length, icon: "box" as const }))].map(card => (
+          <section key={card.label} className="panel flex items-center gap-3 p-4 sm:p-5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#edf6ef] text-[#44785a]"><UiIcon name={card.icon} size={21} /></span>
+            <div><p className="text-xs text-slate-500">{card.label}</p><p className="mt-1 text-2xl font-bold text-[#244c3a]">{card.count}<span className="ml-1.5 text-xs font-normal text-slate-400">barang</span></p></div>
+          </section>
+        ))}
+      </div> : <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[#dbe7df]">
         <nav
           aria-label={menuSettings ? "Submenu Setting Menu" : "Submenu Stok & Inventori"}
           className={`min-w-0 ${menuSettings ? "w-full" : "w-full lg:w-auto lg:flex-auto"}`}
@@ -483,18 +509,41 @@ export default async function InventoryWorkspace({
           </div>
         </nav>
         {!menuSettings && actions}
-      </div>
+      </div>}
       {query.saved && (
         <p role="status" className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800">
           {menuSettings ? "Data menu berhasil disimpan." : "Data inventori berhasil disimpan."}
         </p>
       )}
       {tab === "master" && <section className="panel overflow-hidden">
-        <div className="border-b border-slate-200 p-5"><h2 className="text-sm font-semibold">Master Barang Gudang</h2><p className="mt-1 text-xs text-slate-500">Atur identitas barang serta kemasan pembeliannya di sini. Saldo persediaan tetap mengikuti pencatatan di Stok & Batch.</p></div>
-        <div className="overflow-x-auto"><SortableTable className="w-full min-w-[850px] text-left text-sm"><thead><tr>{["Barang","Jenis","Satuan stok","Kemasan pembelian","Konversi","Status","Aksi"].map(label=><th key={label} className="p-4">{label}</th>)}</tr></thead><tbody>
-          {items.filter(item=>warehouseKinds.some(kind=>kind===item.kind)).map(item=><tr key={item.id} className="border-t border-slate-100"><td className="p-4 font-semibold">{item.name}</td><td className="p-4">{warehouseKindNames[item.kind]}</td><td className="p-4">{item.baseUnit.toLowerCase()}</td><td className="p-4">{item.packagingUnit.toLowerCase()}</td><td className="p-4">{item.purchaseQuantityPerPack&&item.purchaseInputUnit?<span>1 {item.packagingUnit.toLowerCase()} = {quantityLabel(Number(item.purchaseQuantityPerPack),item.purchaseInputUnit)}</span>:<span className="rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900">Belum diatur</span>}</td><td className="p-4">{item.active?"Aktif":"Nonaktif"}</td><td className="p-4"><FormDialog title="Edit Barang Gudang" trigger="Edit Barang"><InventoryCatalogForm initial={draft(item)} kind={item.kind} warehouse ingredients={ingredients} units={savedUnits} successRoute="/stok-inventory?tab=master"/></FormDialog></td></tr>)}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 p-5"><div className="max-w-2xl"><h2 className="text-sm font-semibold">Master Barang Gudang</h2><p className="mt-1 text-xs leading-5 text-slate-500">Atur identitas barang serta kemasan pembeliannya di sini. Saldo persediaan tetap mengikuti pencatatan di Stok & Batch.</p></div>{actions}</div>
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 px-5 py-4">
+        <nav aria-label="Filter jenis barang" className="flex flex-wrap items-center gap-1">
+          {[{ key: "", label: "Semua Barang", count: masterItems.length }, ...warehouseKinds.map(kind => ({ key: kind, label: warehouseKindNames[kind], count: masterItems.filter(item => item.kind === kind).length }))].map(filter => (
+            <Link key={filter.key} href={masterHref(filter.key)} prefetch={false} aria-current={(masterKind ?? "") === filter.key ? "page" : undefined} className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${(masterKind ?? "") === filter.key ? "bg-[#e4f0e7] text-[#244c3a]" : "text-slate-500 hover:bg-[#edf4ef]"}`}>
+              {filter.label} <span className="ml-1">({filter.count})</span>
+            </Link>
+          ))}
+        </nav>
+        <form action="/master-gudang" method="get" className="flex flex-1 flex-wrap items-center justify-end gap-2 xl:flex-nowrap" aria-label="Pencarian barang gudang">
+          {masterKind && <input type="hidden" name="kind" value={masterKind} />}
+          <label className="field min-w-[180px] flex-1 xl:max-w-[280px]"><span className="sr-only">Nama barang</span><input type="search" name="q" defaultValue={q} placeholder="Cari nama barang..." maxLength={150} /></label>
+          <label className="field min-w-[150px]"><span className="sr-only">Status</span><select name="status" defaultValue={masterStatus}><option value="">Semua Status</option><option value="active">Aktif</option><option value="inactive">Tidak Aktif</option></select></label>
+          <button type="submit" className="button-primary">Terapkan</button>
+          {(q || masterStatus) && <Link href={masterKind ? `/master-gudang?kind=${masterKind}` : "/master-gudang"} className="button-secondary">Reset</Link>}
+        </form>
+        </div>
+        <div className="overflow-x-auto"><SortableTable key={`${masterKind ?? "all"}:${q}:${masterStatus}`} className="w-full min-w-[850px] text-left text-sm"><thead><tr>{["Barang","Jenis","Satuan stok","Kemasan pembelian","Konversi","Status","Aksi"].map(label=><th key={label} className="p-4">{label}</th>)}</tr></thead><tbody>
+          {visibleMasterItems.map(item=><tr key={item.id} className="border-t border-slate-100"><td className="p-4 font-semibold">{item.name}</td><td className="p-4">{warehouseKindNames[item.kind]}</td><td className="p-4">{item.baseUnit.toLowerCase()}</td><td className="p-4">{item.packagingUnit.toLowerCase()}</td><td className="p-4">{item.purchaseQuantityPerPack&&item.purchaseInputUnit?<span>1 {item.packagingUnit.toLowerCase()} = {quantityLabel(Number(item.purchaseQuantityPerPack),item.purchaseInputUnit)}</span>:<span className="rounded-lg bg-amber-50 px-2 py-1 text-xs text-amber-900">Belum diatur</span>}</td><td className="p-4">{item.active?"Aktif":"Nonaktif"}</td><td className="p-4"><div className="flex flex-wrap gap-2"><FormDialog title="Edit Barang Gudang" trigger="Edit Barang"><InventoryCatalogForm initial={draft(item)} kind={item.kind} warehouse ingredients={ingredients} units={savedUnits} successRoute="/master-gudang"/></FormDialog>
+            {hasAction(user, "stok-inventory", item.active ? "delete" : "edit") && <FormDialog title={item.active ? "Hapus Barang Gudang" : "Kembalikan Barang Gudang"} trigger={item.active ? "Hapus Barang" : "Kembalikan"} danger={item.active}>
+              <InventoryItemLifecycleForm item={{ id: item.id, name: item.name, version: item.updatedAt.toISOString() }} operation={item.active ? "ARCHIVE" : "RESTORE"} today={today} successRoute="/master-gudang" />
+            </FormDialog>}
+            {!item.active && hasAction(user, "stok-inventory", "delete") && <FormDialog title="Hapus Permanen" trigger="Hapus Permanen" danger>
+              <InventoryItemLifecycleForm item={{ id: item.id, name: item.name, version: item.updatedAt.toISOString() }} operation="DELETE" today={today} blocked={permanentDeletionReason(item._count)} ownRecipes={item._count.recipe} successRoute="/master-gudang" />
+            </FormDialog>}
+          </div></td></tr>)}
         </tbody></SortableTable></div>
-        {!items.some(item=>warehouseKinds.some(kind=>kind===item.kind))&&<p className="p-8 text-center text-sm text-slate-500">Belum ada master barang gudang. Gunakan Tambah Barang Gudang.</p>}
+        {!visibleMasterItems.length&&<p className="p-8 text-center text-sm text-slate-500">Tidak ada barang yang sesuai dengan pencarian dan filter.</p>}
       </section>}
       {tab === "stock" && (
         <>

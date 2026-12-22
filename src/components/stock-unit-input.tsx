@@ -20,6 +20,7 @@ export function StockUnitInput({
   return (
     <>
       <EditableCombobox
+        allowCreate
         name={name}
         value={value}
         options={options.map((unit) => ({ value: unit, label: unit.toLowerCase() }))}
@@ -30,7 +31,7 @@ export function StockUnitInput({
         placeholder="Pilih atau ketik satuan baru..."
       />
       <span className="text-xs font-normal text-slate-500">
-        Pilih satuan atau ketik yang baru, misalnya botol, lembar, atau ikat.
+        Ketik untuk menambahkan satuan baru, misalnya botol, lembar, atau ikat.
         {!receipt && " Kg memakai acuan gram; liter memakai acuan ml."}
       </span>
     </>

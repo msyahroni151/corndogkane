@@ -14,6 +14,7 @@ type Props = Omit<
   onOptionSelect?: (value: string) => void;
   selectedValue?: string;
   inline?: boolean;
+  allowCreate?: boolean;
 };
 export function EditableCombobox({
   options,
@@ -23,6 +24,7 @@ export function EditableCombobox({
   onOptionSelect,
   selectedValue,
   inline = false,
+  allowCreate = false,
   onFocus,
   onBlur,
   onKeyDown,
@@ -122,6 +124,11 @@ export function EditableCombobox({
       className={`editable-combobox-list${inline ? " mt-1.5 max-h-44" : ""}`}
       style={!inline && position ? { position: "fixed", ...position } : undefined}
     >
+      {allowCreate && current.trim() && !unique.has(current.trim().toLowerCase()) && (
+        <button type="button" role="option" aria-selected={false} className="editable-combobox-option" onPointerDown={e => e.preventDefault()} onClick={e => { e.preventDefault(); e.stopPropagation(); select(current.trim()); }}>
+          + Tambahkan “{current.trim()}”
+        </button>
+      )}
       {visible.length ? (
         visible.map((choice, index) => (
           <button

@@ -24,9 +24,7 @@ export function Navigation({ permissions, canPreviewEmployees = false }: { permi
     pathname.startsWith("/portal-karyawan") && canPreviewEmployees
       ? query.get("employee")
       : null;
-  const active = pathname === "/stok-inventory" && query.get("tab") === "master"
-    ? "/stok-inventory?tab=master"
-    : activeMainMenu(pathname);
+  const active = activeMainMenu(pathname);
   const [expanded, setExpanded] = useState(false);
   const allowed = (href: string) => {
     if (href === "/portal-karyawan/persetujuan" && permissions.includes("portal-karyawan")) return true;

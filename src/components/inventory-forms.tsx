@@ -397,7 +397,8 @@ export function InventoryCatalogForm({
       <input type="hidden" name="version" value={initial?.version || ""} />
       <input type="hidden" name="kind" value={kind} />
       <input type="hidden" name="catalogScope" value={warehouse ? "warehouse" : "menu"} />
-      <fieldset disabled={pending} className="grid min-w-0 gap-4 sm:grid-cols-2">
+      <fieldset disabled={pending} className={`grid min-w-0 gap-5 sm:grid-cols-2 ${warehouse ? "rounded-2xl bg-[#f7faf8] p-4 sm:p-5" : ""}`}>
+        {warehouse && <div className="sm:col-span-2 border-b border-[#dbe7df] pb-4"><p className="text-xs font-semibold uppercase tracking-wider text-emerald-700">Identitas & satuan barang</p><p className="mt-1 text-xs leading-5 text-slate-500">Atur barang dan konversinya agar pencatatan Barang Masuk lebih cepat.</p></div>}
         {warehouse && (
           <label className="field sm:col-span-2">
             Jenis stok gudang *
@@ -449,12 +450,12 @@ export function InventoryCatalogForm({
           Satuan Acuan *
           <StockUnitInput name="baseUnit" value={unit} onChange={next=>{setUnit(next);setPurchaseUnit(next);}} units={units} />
         </label>
-        {warehouse && <section className="space-y-4 rounded-xl border border-emerald-100 bg-emerald-50/40 p-4 sm:col-span-2">
-          <div><h3 className="text-sm font-semibold">Kemasan pembelian</h3><p className="mt-1 text-xs leading-5 text-slate-500">Atur satu kali agar Barang Masuk otomatis memakai kemasan dan konversi ini. Contoh minyak: 1 karton berisi 12 liter, setara 12.000 ml.</p></div>
+        {warehouse && <section className="space-y-4 rounded-2xl border border-[#dbe7df] bg-white p-4 sm:p-5 sm:col-span-2">
+          <div><h3 className="text-sm font-semibold">Kemasan pembelian</h3><p className="mt-1 text-xs leading-5 text-slate-500">Isi kemasan pembelian dan jumlah isinya. Data ini otomatis digunakan saat mencatat Barang Masuk.</p></div>
           <div className="grid gap-4 sm:grid-cols-3">
             <label className="field">Kemasan<EditableCombobox name="packagingUnit" options={packagingUnits} value={purchasePack} onValueChange={setPurchasePack} maxLength={40} placeholder="Contoh: KARTON"/></label>
             <label className="field">Isi per kemasan<input name="purchaseQuantityPerPack" type="number" min="0.001" max="1000000" step="0.001" value={purchaseQuantity} onChange={e=>setPurchaseQuantity(e.target.value)} placeholder="Contoh: 12"/></label>
-            <label className="field">Satuan isi<StockUnitInput name="purchaseInputUnit" receipt value={purchaseUnit} onChange={setPurchaseUnit} units={[unit]}/></label>
+            <label className="field">Satuan isi<StockUnitInput name="purchaseInputUnit" receipt value={purchaseUnit} onChange={setPurchaseUnit} units={[...units, unit]}/></label>
           </div>
           {Number(purchaseQuantity)>0 && purchasePack && <p className="rounded-lg bg-white p-3 text-sm text-emerald-900">1 {purchasePack.toLowerCase()} = {quantityLabel(Number(purchaseQuantity),purchaseUnit)} = <strong>{quantityLabel(normalizedQuantity(1,Number(purchaseQuantity),purchaseUnit).quantity,normalizedQuantity(1,Number(purchaseQuantity),purchaseUnit).baseUnit)}</strong></p>}
           <p className="text-xs text-slate-500">Kosongkan isi per kemasan jika belum diketahui. Barang belum dapat diterima melalui Barang Masuk sampai konversinya diatur.</p>
@@ -835,16 +836,18 @@ export function InventoryItemLifecycleForm({
   today,
   blocked = "",
   ownRecipes = 0,
+  successRoute,
 }: {
   item: { id: string; name: string; version: string };
   operation: "ARCHIVE" | "RESTORE" | "DELETE";
   today: string;
   blocked?: string;
   ownRecipes?: number;
+  successRoute?: string;
 }) {
   const { state, action, pending, postingKey, close } = useInventoryForm(
     changeInventoryItemStatus,
-    "/stok-inventory?tab=stock&status=" + (operation === "RESTORE" ? "active" : "inactive"),
+    successRoute ?? "/stok-inventory?tab=stock&status=" + (operation === "RESTORE" ? "active" : "inactive"),
   );
   const [confirmation, setConfirmation] = useState("");
   const label =

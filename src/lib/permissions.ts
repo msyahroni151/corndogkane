@@ -130,6 +130,7 @@ export function homeFor(permissions: readonly string[]) {
   return permissionMenus.find((item) => permissions.includes(item.key))?.href || "/akses-ditolak";
 }
 export function permissionForPath(pathname: string): PermissionKey | undefined {
+  if (pathname === "/master-gudang" || pathname.startsWith("/master-gudang/")) return "stok-inventory";
   if (pathname === "/portal-karyawan/persetujuan") return "portal-review";
   if (pathname === "/finance/jurnal-umum" || pathname.startsWith("/finance/jurnal-umum/"))
     return "finance-expenses";

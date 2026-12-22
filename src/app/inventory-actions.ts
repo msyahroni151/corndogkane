@@ -35,6 +35,7 @@ function failure(e: unknown): FormState {
 function refresh() {
   revalidatePath("/dashboard-inventory");
   revalidatePath("/stok-inventory");
+  revalidatePath("/master-gudang");
   revalidatePath("/setting-menu");
   revalidatePath("/produksi-gudang");
   revalidatePath("/barang-masuk");
