@@ -3,7 +3,7 @@ import { PayrollRecordDetail } from "@/components/payroll-record-detail";
 import Link from "next/link";
 import { PayrollHistory } from "@/components/payroll-history";
 import { APP_TIME_ZONE, dateToDisplay } from "@/lib/local-date";
-import { displayDate } from "@/lib/placements";
+import { employeeGroup, displayDate } from "@/lib/placements";
 import { requireAccess } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
 import { payrollStatuses, payrollWageRows, type PayLine } from "@/lib/payroll";
@@ -22,7 +22,7 @@ export default async function PayrollPage() {
     db.payroll.findMany({
       orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       take: 200,
-      include: { employee: { select: { fullName: true } } },
+      include: { employee: { select: { fullName: true, department: true, position: true } } },
     }),
   ]);
   const today = new Intl.DateTimeFormat("en-CA", {
@@ -134,7 +134,7 @@ export default async function PayrollPage() {
               </td>
               <td className="p-4">
                 <div className="flex flex-wrap gap-2">
-                  <FormDialog title={`Detail payroll · ${p.id}`} trigger="Detail" wide><PayrollRecordDetail payroll={p} /></FormDialog>
+                  <FormDialog title={`Detail payroll · ${p.id}`} trigger="Detail" wide><PayrollRecordDetail payroll={p} warehouse={employeeGroup({ ...p.employee, active: true }) === "warehouse"} /></FormDialog>
                   {p.status === "DRAFT" && (
                     <FormDialog title="Keputusan payroll" trigger="Proses draft">
                       <PayrollForm id={p.id} today={today} />

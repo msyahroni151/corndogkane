@@ -41,6 +41,14 @@ export type PayLine = {
   solo: number;
   overtime?: number;
   overtimeMinutes?: number;
+  warehouseDetail?: {
+    shift: string | null;
+    payKind: "normal" | "double-full" | "double-solo" | "partial" | "unpaid";
+    scheduledEnd: number | null;
+    actualOut: number | null;
+    actualOutNextDay: boolean;
+    overtimePaidMinutes: number;
+  };
   fine: number;
   validation: string;
 };
@@ -112,6 +120,14 @@ export function payrollLines(
       standby: day.role === "BACKUP" && day.status === "STANBY" ? 50000 : 0,
       solo,
       ...(decemberPolicy && warehouse ? { overtime, overtimeMinutes } : {}),
+      ...(warehouse ? { warehouseDetail: {
+        shift: day.shift,
+        payKind: summary.paidUnits === 0 ? "unpaid" as const : doubleSoloShift ? "double-solo" as const : summary.paidUnits === 2 ? "double-full" as const : summary.paidUnits < 1 ? "partial" as const : "normal" as const,
+        scheduledEnd: day.endMinutes,
+        actualOut: a?.checkOutMinutes ?? null,
+        actualOutNextDay: a?.checkOutNextDay ?? false,
+        overtimePaidMinutes: Math.floor(overtimeMinutes / 30) * 30,
+      } } : {}),
       fine: summary.lateFine,
       validation: day.actualOpening ? (day.actualOpening.assigned ? summary.validation + (day.actualOpening.opening === false ? " · Outlet aktual sesuai rekap admin" : " · Openingan sesuai rekap admin") : "Tidak bertugas · rekap Openingan admin") : summary.validation + (doubleSoloShift ? " · Shift pagi dan malam masing-masing sendiri: upah dua kali" : ""),
     };

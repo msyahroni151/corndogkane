@@ -160,7 +160,7 @@ export function PayrollSlip({
           <div><p>Diterima oleh</p><strong>{employee.fullName}</strong></div>
         </footer>
       </article>
-      <article id="rincian-payroll" className="money-slip-paper payroll-slip-appendix"><PayrollRecordDetail payroll={payroll} /></article>
+      <article id="rincian-payroll" className="money-slip-paper payroll-slip-appendix"><PayrollRecordDetail payroll={payroll} warehouse={warehouse} /></article>
     </main>
   );
 }
