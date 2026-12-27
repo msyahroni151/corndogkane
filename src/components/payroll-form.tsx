@@ -256,9 +256,10 @@ export function PayrollForm({
                           ["Upah standby", preview.standby],
                         ]
                       : []),
-                    ...(preview.warehouseBonus > 0
-                      ? [["Bonus jaga sendiri", preview.warehouseBonus]]
+                    ...(preview.warehouseBonus - preview.overtime > 0
+                      ? [["Bonus jaga sendiri", preview.warehouseBonus - preview.overtime]]
                       : []),
+                    ...(preview.overtime > 0 ? [["Upah lembur", preview.overtime]] : []),
                     ["Bonus omset", preview.bonus],
                     ["Total pendapatan kotor", preview.gross],
                     ...(preview.loanEligible ? [["Potongan kasbon", preview.loans.reduce((sum, loan) => sum + loan.amount, 0)]] : []),

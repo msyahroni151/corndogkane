@@ -23,8 +23,8 @@ export function estimatePortalPay(employee: Employee, days: PayrollDay[], cowork
     .reduce((n, e) => n + (e.kind === "BONUS_EARNED" ? e.amount : e.kind === "BONUS_WITHDRAWAL" ? -e.amount : 0), 0));
   const loan = employee.isTrainee ? 0 : outstandingLoans(ledger).reduce((n, l) => n + l.left, 0);
   const late = Math.max(0, fines.filter(d => d.date <= asOf).reduce((n, d) => n + attendanceSummary(d, d.attendance).lateFine, 0) - paid.reduce((n, p) => n + p.lateDeduction, 0));
-  const base = sum("base"), allowance = sum("backup"), standby = sum("standby"), solo = sum("solo"), gross = base + allowance + standby + solo + bonus;
-  return { base, allowance, standby, solo, bonus, loan, late, settlement, gross, net: gross - loan - late - settlement,
+  const base = sum("base"), allowance = sum("backup"), standby = sum("standby"), solo = sum("solo"), overtime = lines.reduce((sum, line) => sum + (line.overtime ?? 0), 0), gross = base + allowance + standby + solo + overtime + bonus;
+  return { base, allowance, standby, solo, overtime, bonus, loan, late, settlement, gross, net: gross - loan - late - settlement,
     days: unpaid.filter(d => attendanceSummary(d, d.attendance).paidUnits > 0).length, units: lines.reduce((n, l) => n + l.units, 0), leader };
 }
 

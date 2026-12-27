@@ -77,8 +77,10 @@ export function PayrollSlip({
   const earnings: Amount[] = wageRows.map(([label, value]) => [label === "Upah dasar" ? "Total Upah Dasar" : label, value]);
   if (backup || payroll.backupPay !== 0) earnings.push(["Tunjangan Jabatan", payroll.backupPay]);
   if (backup || payroll.standbyPay !== 0) earnings.push(["Upah Standby", payroll.standbyPay]);
+  const overtime = (payroll.details as unknown as PayLine[]).reduce((sum, line) => sum + (line.overtime ?? 0), 0);
   if (warehouse || payroll.warehouseBonus !== 0)
-    earnings.push(["Bonus Jaga Sendiri", payroll.warehouseBonus]);
+    earnings.push(["Bonus Jaga Sendiri", payroll.warehouseBonus - overtime]);
+  if (overtime) earnings.push(["Upah Lembur", overtime]);
   if (!warehouse || payroll.bonusPaid !== 0)
     earnings.push(["Bonus omset", payroll.bonusPaid]);
 

@@ -81,7 +81,7 @@ export default async function PayrollPage() {
                         {dateToDisplay(l.date)} · {l.outlet} · {l.validation}
                         <br />
                         {l.units} × {rupiah(l.rate)} = {rupiah(l.base)}; tunjangan jabatan {rupiah(l.backup)};
-                        standby {rupiah(l.standby)}; sendiri {rupiah(l.solo)}; denda{" "}
+                        standby {rupiah(l.standby)}; sendiri {rupiah(l.solo)}; lembur {rupiah(l.overtime ?? 0)}; denda{" "}
                         {rupiah(l.fine)}
                       </p>
                     ))}

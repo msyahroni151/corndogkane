@@ -50,6 +50,7 @@ export type PayrollFormState = FormState & {
     paidUnits: number;
     basePay: number;
     warehouseBonus: number;
+    overtime: number;
     gross: number;
     loans: { id: string; left: number; amount: number }[];
     canEditAttendance: boolean;
@@ -146,6 +147,7 @@ async function sources(
   const hash = createHash("sha256")
     .update(
       JSON.stringify({
+        ...(employeeDays.some(day => isWarehouse(day.role) && day.date >= new Date("2026-12-01T00:00:00Z")) ? { warehousePayPolicy: "2026-12-v1" } : {}),
         relevant: relevant.map(normalizePayrollDay),
         ledger,
         paid: paid.map((p) => [p.id, p.lateDeduction]),
@@ -288,7 +290,8 @@ export async function createPayroll(
         const basePay = sum("base"),
           backupPay = sum("backup"),
           standbyPay = sum("standby"),
-          warehouseBonus = sum("solo"),
+          overtime = lines.reduce((sum, line) => sum + (line.overtime ?? 0), 0),
+          warehouseBonus = sum("solo") + overtime,
           loanDeduction = Object.values(loanPayments).reduce((a, b) => a + b, 0);
         const paidUnits = lines.reduce((sum, line) => sum + line.units, 0);
         const gross = basePay + backupPay + standbyPay + warehouseBonus + bonusPaid;
@@ -313,6 +316,7 @@ export async function createPayroll(
             paidUnits,
             basePay,
             warehouseBonus,
+            overtime,
             gross,
             loans,
             canEditAttendance: hasAction(user, "absensi", "edit"),

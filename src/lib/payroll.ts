@@ -39,6 +39,8 @@ export type PayLine = {
   backup: number;
   standby: number;
   solo: number;
+  overtime?: number;
+  overtimeMinutes?: number;
   fine: number;
   validation: string;
 };
@@ -67,25 +69,26 @@ export function payrollLines(
     }
     let solo = 0;
     const a = day.attendance;
-    const complete =
-      a?.status === "HADIR" &&
-      summary.paidUnits === 1 &&
-      a.checkOutMinutes !== null &&
-      day.endMinutes !== null &&
-      a.checkOutMinutes + (a.checkOutNextDay ? 1440 : 0) >=
-        day.endMinutes + (day.endMinutes <= (day.startMinutes ?? 0) ? 1440 : 0);
-    if (isWarehouse(day.role) && complete && ["S1", "S2"].includes(day.shift || "")) {
-      const otherPresent = coworkers.some(
-        (other) =>
-          other.employeeId !== day.employeeId &&
-          other.date.getTime() === day.date.getTime() &&
-          isWarehouse(other.role) &&
-          (other.location || "GUDANG") === (day.location || "GUDANG") &&
-          (other.shift === day.shift || other.shift === "FULL") &&
-          attendanceSummary(other, other.attendance).paidUnits > 0,
-      );
-      if (!otherPresent) solo = 20000;
+    const warehouse = isWarehouse(day.role);
+    const decemberPolicy = date >= "2026-12-01";
+    const actualOut = a?.checkOutMinutes == null ? null : a.checkOutMinutes + (a.checkOutNextDay ? 1440 : 0);
+    const scheduledOut = day.endMinutes == null ? null : day.endMinutes + (day.endMinutes <= (day.startMinutes ?? 0) ? 1440 : 0);
+    const complete = a?.status === "HADIR" && summary.paidUnits > 0 && actualOut !== null && scheduledOut !== null && actualOut >= scheduledOut;
+    const hasCoworker = (shift: string) => coworkers.some(other =>
+      other.employeeId !== day.employeeId && other.date.getTime() === day.date.getTime() &&
+      isWarehouse(other.role) && (other.location || "GUDANG") === (day.location || "GUDANG") &&
+      (other.shift === shift || other.shift === "FULL") && attendanceSummary(other, other.attendance).paidUnits > 0
+    );
+    if (warehouse && complete && summary.paidUnits === 1 && ["S1", "S2"].includes(day.shift || "")) {
+      if (!hasCoworker(day.shift!)) solo = 20000;
     }
+    if (decemberPolicy && warehouse && complete && summary.paidUnits === 2 && day.shift === "FULL") {
+      // Both shifts alone: double wages only. One shared shift: bonus for the solo shift.
+      if (hasCoworker("S1") !== hasCoworker("S2")) solo = 20000;
+    }
+    const overtimeMinutes = decemberPolicy && warehouse && a?.status === "HADIR" && summary.paidUnits > 0 && actualOut !== null && scheduledOut !== null
+      ? Math.max(0, actualOut - scheduledOut) : 0;
+    const overtime = Math.round(overtimeMinutes * 10000 / 60);
     return {
       ...(day.trainingMode ? { trainingMode: day.trainingMode } : {}),
       ...(latenessReference(day.portalCaptures, day.attendance?.lateFineWaiver) ? { latenessReference: latenessReference(day.portalCaptures, day.attendance?.lateFineWaiver) } : {}),
@@ -98,6 +101,7 @@ export function payrollLines(
       backup: day.role === "BACKUP" && summary.paidUnits > 0 ? backupRate : 0,
       standby: day.role === "BACKUP" && day.status === "STANBY" ? 50000 : 0,
       solo,
+      ...(decemberPolicy && warehouse ? { overtime, overtimeMinutes } : {}),
       fine: summary.lateFine,
       validation: day.actualOpening ? (day.actualOpening.assigned ? summary.validation + (day.actualOpening.opening === false ? " · Outlet aktual sesuai rekap admin" : " · Openingan sesuai rekap admin") : "Tidak bertugas · rekap Openingan admin") : summary.validation,
     };
