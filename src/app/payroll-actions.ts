@@ -147,7 +147,7 @@ async function sources(
   const hash = createHash("sha256")
     .update(
       JSON.stringify({
-        ...(employeeDays.some(day => isWarehouse(day.role) && day.date >= new Date("2026-12-01T00:00:00Z")) ? { warehousePayPolicy: "2026-12-v1" } : {}),
+        ...(employeeDays.some(day => isWarehouse(day.role) && day.date >= new Date("2026-12-01T00:00:00Z")) ? { warehousePayPolicy: "2026-12-v2-half-hour" } : {}),
         relevant: relevant.map(normalizePayrollDay),
         ledger,
         paid: paid.map((p) => [p.id, p.lateDeduction]),

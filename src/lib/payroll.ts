@@ -88,7 +88,8 @@ export function payrollLines(
     }
     const overtimeMinutes = decemberPolicy && warehouse && a?.status === "HADIR" && summary.paidUnits > 0 && actualOut !== null && scheduledOut !== null
       ? Math.max(0, actualOut - scheduledOut) : 0;
-    const overtime = Math.round(overtimeMinutes * 10000 / 60);
+    // Pay complete half-hour blocks only; leftover minutes never round upward.
+    const overtime = Math.floor(overtimeMinutes / 30) * 5000;
     return {
       ...(day.trainingMode ? { trainingMode: day.trainingMode } : {}),
       ...(latenessReference(day.portalCaptures, day.attendance?.lateFineWaiver) ? { latenessReference: latenessReference(day.portalCaptures, day.attendance?.lateFineWaiver) } : {}),
