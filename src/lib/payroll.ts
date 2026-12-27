@@ -2,7 +2,7 @@ import { warehouseWageRows } from "@/lib/warehouse-payroll-breakdown";
 import { latenessReference, type LatenessReview } from "@/lib/lateness-review";
 import { trainingRate } from "@/lib/training";
 import { attendanceSummary } from "@/lib/attendance";
-import { isWarehouse } from "@/lib/schedules";
+import { isWarehouse, isWorkingSchedule } from "@/lib/schedules";
 export type PayrollDay = {
   actualOpening?: { operationId: string; assigned: boolean; opening?: boolean };
   portalCaptures?: LatenessReview[];
@@ -83,15 +83,20 @@ export function payrollLines(
     const actualOut = a?.checkOutMinutes == null ? null : a.checkOutMinutes + (a.checkOutNextDay ? 1440 : 0);
     const scheduledOut = day.endMinutes == null ? null : day.endMinutes + (day.endMinutes <= (day.startMinutes ?? 0) ? 1440 : 0);
     const complete = a?.status === "HADIR" && summary.paidUnits > 0 && actualOut !== null && scheduledOut !== null && actualOut >= scheduledOut;
+    // Staffing follows HR's working roster from December onward. A pending attendance
+    // record never makes a scheduled coworker disappear; own wages still require attendance.
+    const countsAsCrew = (other: PayrollDay) => decemberPolicy
+      ? isWorkingSchedule(other.status)
+      : attendanceSummary(other, other.attendance).paidUnits > 0;
     const hasCoworker = (shift: string) => coworkers.some(other =>
       other.employeeId !== day.employeeId && other.date.getTime() === day.date.getTime() &&
       isWarehouse(other.role) && (other.location || "GUDANG") === (day.location || "GUDANG") &&
-      (other.shift === shift || other.shift === "FULL") && attendanceSummary(other, other.attendance).paidUnits > 0
+      (other.shift === shift || other.shift === "FULL") && countsAsCrew(other)
     );
     const staffedCrew = (shift: string) => new Set([day, ...coworkers].filter(other =>
       other.date.getTime() === day.date.getTime() && isWarehouse(other.role) &&
       (other.location || "GUDANG") === (day.location || "GUDANG") &&
-      (other.shift === shift || other.shift === "FULL") && attendanceSummary(other, other.attendance).paidUnits > 0
+      (other.shift === shift || other.shift === "FULL") && countsAsCrew(other)
     ).map(other => other.employeeId)).size;
     const doubleSoloShift = decemberPolicy && warehouse && summary.paidUnits === 1 &&
       ["S1", "S2"].includes(day.shift || "") && staffedCrew("S1") === 1 && staffedCrew("S2") === 1;
@@ -130,7 +135,7 @@ export function payrollLines(
         overtimePaidMinutes: Math.floor(overtimeMinutes / 30) * 30,
       } } : {}),
       fine: summary.lateFine,
-      validation: day.actualOpening ? (day.actualOpening.assigned ? summary.validation + (day.actualOpening.opening === false ? " · Outlet aktual sesuai rekap admin" : " · Openingan sesuai rekap admin") : "Tidak bertugas · rekap Openingan admin") : summary.validation + (doubleSoloShift ? " · Shift pagi dan malam masing-masing sendiri: upah dua kali" : ""),
+      validation: day.actualOpening ? (day.actualOpening.assigned ? summary.validation + (day.actualOpening.opening === false ? " · Outlet aktual sesuai rekap admin" : " · Openingan sesuai rekap admin") : "Tidak bertugas · rekap Openingan admin") : summary.validation + (doubleSoloShift ? " · Jadwal HR: shift pagi dan malam masing-masing sendiri; upah dua kali" : ""),
     };
   });
 }
