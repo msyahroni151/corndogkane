@@ -79,7 +79,16 @@ export function payrollLines(
       isWarehouse(other.role) && (other.location || "GUDANG") === (day.location || "GUDANG") &&
       (other.shift === shift || other.shift === "FULL") && attendanceSummary(other, other.attendance).paidUnits > 0
     );
-    if (warehouse && complete && summary.paidUnits === 1 && ["S1", "S2"].includes(day.shift || "")) {
+    const staffedCrew = (shift: string) => new Set([day, ...coworkers].filter(other =>
+      other.date.getTime() === day.date.getTime() && isWarehouse(other.role) &&
+      (other.location || "GUDANG") === (day.location || "GUDANG") &&
+      (other.shift === shift || other.shift === "FULL") && attendanceSummary(other, other.attendance).paidUnits > 0
+    ).map(other => other.employeeId)).size;
+    const doubleSoloShift = decemberPolicy && warehouse && summary.paidUnits === 1 &&
+      ["S1", "S2"].includes(day.shift || "") && staffedCrew("S1") === 1 && staffedCrew("S2") === 1;
+    // Different crew can each cover one solo shift. Double the wage, not the attendance days.
+    if (doubleSoloShift) rate *= 2;
+    if (warehouse && !doubleSoloShift && complete && summary.paidUnits === 1 && ["S1", "S2"].includes(day.shift || "")) {
       if (!hasCoworker(day.shift!)) solo = 20000;
     }
     if (decemberPolicy && warehouse && complete && summary.paidUnits === 2 && day.shift === "FULL") {
@@ -104,7 +113,7 @@ export function payrollLines(
       solo,
       ...(decemberPolicy && warehouse ? { overtime, overtimeMinutes } : {}),
       fine: summary.lateFine,
-      validation: day.actualOpening ? (day.actualOpening.assigned ? summary.validation + (day.actualOpening.opening === false ? " · Outlet aktual sesuai rekap admin" : " · Openingan sesuai rekap admin") : "Tidak bertugas · rekap Openingan admin") : summary.validation,
+      validation: day.actualOpening ? (day.actualOpening.assigned ? summary.validation + (day.actualOpening.opening === false ? " · Outlet aktual sesuai rekap admin" : " · Openingan sesuai rekap admin") : "Tidak bertugas · rekap Openingan admin") : summary.validation + (doubleSoloShift ? " · Shift pagi dan malam masing-masing sendiri: upah dua kali" : ""),
     };
   });
 }
