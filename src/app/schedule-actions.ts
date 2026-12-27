@@ -509,10 +509,13 @@ async function updateDailySchedule(form: FormData, fromAttendance = false, updat
           invalid("Jadwal periode ini sudah menjadi arsip payroll dibayar.");
         if (record.updatedAt.toISOString() !== get("version"))
           invalid("Jadwal sudah berubah. Tutup popup dan muat ulang sebelum mengubahnya.");
-        if (await tx.portalCapture.findFirst({ where: { scheduleId: record.id } }))
+        const warehouseShiftCorrection = !fromAttendance && isWarehouse(record.role) &&
+          targetId === record.employeeId && record.status === "KERJA" && get("status") === "KERJA" && !record.trainingMode;
+        const hasCapture = !!(await tx.portalCapture.findFirst({ where: { scheduleId: record.id } }));
+        if (hasCapture && !warehouseShiftCorrection)
           invalid("Jadwal sudah memiliki bukti absensi portal dan tidak dapat diubah.");
         if (record.trainingMode) invalid("Ubah jadwal training melalui nama peserta pada Tampilan Tabel.");
-        if (record.attendance)
+        if (record.attendance && !warehouseShiftCorrection)
           invalid(
             "Jadwal sudah memiliki absensi. Perubahan jadwal ditahan agar rekapan kehadiran tetap konsisten.",
           );
@@ -621,6 +624,12 @@ async function updateDailySchedule(form: FormData, fromAttendance = false, updat
             placementId: placement.id, role,
             areaName: placement.areaName, areaColor: placement.areaColor, location: placement.location,
           };
+        }
+        if (warehouseShiftCorrection && (record.attendance || hasCapture) && record.shift !== get("shift") && updatedById) {
+          await tx.securityEvent.create({ data: {
+            userId: updatedById, action: "WAREHOUSE_SHIFT_CORRECTION", outcome: "SUCCESS",
+            metadata: { scheduleId: record.id, employeeId: record.employeeId, date: record.date.toISOString().slice(0, 10), beforeShift: record.shift, afterShift: get("shift"), attendancePreserved: true },
+          } });
         }
         await checkPortalLeave(tx, targetId, [{ date: record.date, status }]);
         const targetCrew = get("employeeId") ? await tx.employee.findUnique({where:{id:get("employeeId")}}) : null;

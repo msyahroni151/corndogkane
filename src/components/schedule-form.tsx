@@ -686,6 +686,7 @@ function DailyScheduleForm({
                   </option>
                 ))}
               </select>
+              <span className="text-xs font-normal leading-5 text-slate-500">Shift tetap bisa dikoreksi setelah absensi tercatat. Jam dan foto absen asli tetap tersimpan; payroll yang sudah dibayar tetap terkunci.</span>
             </label>
           ) : (
             <>
