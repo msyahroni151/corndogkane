@@ -1,3 +1,4 @@
+import type { Payroll } from "@/generated/prisma/client";
 import { readPayrollNotes } from "@/lib/payroll-record-notes";
 import { PayrollRecordDetail } from "@/components/payroll-record-detail";
 import Link from "next/link";
@@ -10,6 +11,13 @@ import { payrollStatuses, payrollWageRows, type PayLine } from "@/lib/payroll";
 import { rupiah } from "@/lib/money";
 import { FormDialog } from "@/components/form-dialog";
 import { PayrollForm } from "@/components/payroll-form";
+function WarehouseAllowanceRows({ payroll }: { payroll: Payroll }) {
+  const details = (Array.isArray(payroll.details) ? payroll.details : []) as unknown as PayLine[];
+  const overtime = details.reduce((sum, line) => sum + (line.overtime ?? 0), 0);
+  const rows: [string, number][] = [["Bonus jaga sendiri", payroll.warehouseBonus - overtime], ["Upah lembur", overtime], ["Bonus omset", payroll.bonusPaid], ["Tunjangan jabatan", payroll.backupPay], ["Upah standby", payroll.standbyPay]];
+  const visible = rows.filter(([, amount]) => amount !== 0);
+  return visible.length ? visible.map(([label, value]) => <p key={label} className="mb-1 whitespace-nowrap"><span className="block text-[10px] text-slate-500">{label}</span>{rupiah(value)}</p>) : <span>{rupiah(0)}</span>;
+}
 export default async function PayrollPage() {
   await requireAccess("payroll");
   const db = getPrisma();
@@ -107,9 +115,9 @@ export default async function PayrollPage() {
               <td className="p-4" data-sort-value={p.paidUnits}>
                 {p.paidUnits} / {p.standbyDays}
               </td>
-              <td className="p-4" data-sort-value={p.basePay}>{payrollWageRows(p.details as unknown as PayLine[], p.basePay).map(([label,value]) => <p key={label} className="mb-1 whitespace-nowrap"><span className="block text-[10px] text-slate-500">{label}</span>{rupiah(value)}</p>)}</td>
+              <td className="p-4" data-sort-value={p.basePay}>{payrollWageRows(p.details as unknown as PayLine[], p.basePay, employeeGroup({ ...p.employee, active: true }) === "warehouse").map(([label,value]) => <p key={label} className="mb-1 whitespace-nowrap"><span className="block text-[10px] text-slate-500">{label}</span>{rupiah(value)}</p>)}</td>
               <td className="p-4 whitespace-nowrap">
-                {rupiah(p.backupPay + p.standbyPay + p.warehouseBonus + p.bonusPaid)}
+                {employeeGroup({ ...p.employee, active: true }) === "warehouse" ? <WarehouseAllowanceRows payroll={p} /> : rupiah(p.backupPay + p.standbyPay + p.warehouseBonus + p.bonusPaid)}
               </td>
               <td className="p-4 whitespace-nowrap">
                 {rupiah(

@@ -48,6 +48,7 @@ export type PayrollFormState = FormState & {
     standby: number;
     netPay: number;
     paidUnits: number;
+    workDays?: number;
     basePay: number;
     warehouseBonus: number;
     overtime: number;
@@ -314,6 +315,7 @@ export async function createPayroll(
             standby: standbyPay,
             netPay,
             paidUnits,
+            workDays: lines.some(line => line.warehouseDetail) ? lines.filter(line => line.units > 0).length : undefined,
             basePay,
             warehouseBonus,
             overtime,

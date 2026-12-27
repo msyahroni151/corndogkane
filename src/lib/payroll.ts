@@ -1,3 +1,4 @@
+import { warehouseWageRows } from "@/lib/warehouse-payroll-breakdown";
 import { latenessReference, type LatenessReview } from "@/lib/lateness-review";
 import { trainingRate } from "@/lib/training";
 import { attendanceSummary } from "@/lib/attendance";
@@ -135,7 +136,8 @@ export function payrollLines(
 }
 export const payrollStatuses = { DRAFT: "Draft", PAID: "Sudah dibayar", CANCELLED: "Dibatalkan" };
 
-export function payrollWageRows(lines: Pick<PayLine, "base" | "trainingMode">[], total: number): [string, number][] {
+export function payrollWageRows(lines: (Pick<PayLine, "base" | "trainingMode"> & Partial<PayLine>)[], total: number, warehouse = false): [string, number][] {
+  if ((warehouse || lines.some(line => line.warehouseDetail)) && !lines.some(line => line.trainingMode)) return warehouseWageRows(lines as PayLine[], total);
   if (!lines.some(line => line.trainingMode)) return [["Upah dasar", total]];
   const leader = lines.filter(line => line.trainingMode === "WITH_LEADER").reduce((sum, line) => sum + line.base, 0);
   const independent = lines.filter(line => line.trainingMode === "INDEPENDENT").reduce((sum, line) => sum + line.base, 0);

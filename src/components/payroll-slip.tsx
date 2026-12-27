@@ -72,15 +72,15 @@ export function PayrollSlip({
   const warehouse = employeeGroup({ ...employee, active: true }) === "warehouse";
   const backup = isBackupEmployee(employee) || position === "LEADER AREA";
   const period = `${slipDate.format(payroll.startDate)} s.d. ${slipDate.format(payroll.endDate)}`;
-  const wageRows = payrollWageRows(payroll.details as unknown as PayLine[], payroll.basePay);
+  const wageRows = payrollWageRows(payroll.details as unknown as PayLine[], payroll.basePay, warehouse);
   const training = wageRows.some(([label]) => label.startsWith("Upah training")) || position === "CREW TRAINING";
   const earnings: Amount[] = wageRows.map(([label, value]) => [label === "Upah dasar" ? "Total Upah Dasar" : label, value]);
   if (backup || payroll.backupPay !== 0) earnings.push(["Tunjangan Jabatan", payroll.backupPay]);
   if (backup || payroll.standbyPay !== 0) earnings.push(["Upah Standby", payroll.standbyPay]);
   const overtime = (payroll.details as unknown as PayLine[]).reduce((sum, line) => sum + (line.overtime ?? 0), 0);
   if (warehouse || payroll.warehouseBonus !== 0)
-    earnings.push(["Bonus Jaga Sendiri", payroll.warehouseBonus - overtime]);
-  if (overtime) earnings.push(["Upah Lembur", overtime]);
+    earnings.push([warehouse ? "Bonus jaga sendiri" : "Bonus Jaga Sendiri", payroll.warehouseBonus - overtime]);
+  if (overtime) earnings.push(["Upah lembur", overtime]);
   if (!warehouse || payroll.bonusPaid !== 0)
     earnings.push(["Bonus omset", payroll.bonusPaid]);
 
@@ -93,7 +93,7 @@ export function PayrollSlip({
 
   const attendance: Detail[] = [
     ["ID Karyawan", payroll.employeeId],
-    ["Hari Kerja", payroll.paidUnits.toLocaleString("id-ID")],
+    ["Hari Kerja", (warehouse && Array.isArray(payroll.details) && payroll.details.length ? (payroll.details as unknown as PayLine[]).filter(line => line.units > 0).length : payroll.paidUnits).toLocaleString("id-ID")],
   ];
   if (backup || payroll.standbyDays > 0)
     attendance.push(["Hari Standby", String(payroll.standbyDays)]);

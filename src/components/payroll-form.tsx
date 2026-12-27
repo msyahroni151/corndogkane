@@ -245,7 +245,7 @@ export function PayrollForm({
                   <div className="flex justify-between gap-3 border-b border-slate-200 pb-2">
                     <dt>Total hari kerja</dt>
                     <dd className="font-semibold">
-                      {preview.paidUnits.toLocaleString("id-ID")} hari
+                      {(preview.workDays ?? preview.paidUnits).toLocaleString("id-ID")} hari
                     </dd>
                   </div>
                   {[

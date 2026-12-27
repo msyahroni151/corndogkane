@@ -9,9 +9,9 @@ export type WarehouseDayContext = {
   actualOutNextDay: boolean;
 };
 export const warehousePayKindLabels: Record<WarehousePayKind, string> = {
-  normal: "Gaji normal",
-  "double-full": "Double · shift FULL",
-  "double-solo": "Double · kedua shift masing-masing sendiri",
+  normal: "Upah normal",
+  "double-full": "Upah double shift",
+  "double-solo": "Upah per shift sendiri",
   partial: "Setengah hari",
   unpaid: "Libur / tidak dibayar",
 };
@@ -49,4 +49,19 @@ export function warehousePayrollBreakdown(lines: PayLine[], start: string, end: 
     overtime: rows.reduce((sum, row) => sum + (row.line.overtime ?? 0), 0),
     solo: rows.reduce((sum, row) => sum + row.line.solo, 0),
   };
+}
+
+/** Split saved base pay for earnings displays without changing its total. */
+export function warehouseWageRows(lines: PayLine[], total: number): [string, number][] {
+  if (!lines.length || lines.some(line => !line.date || typeof line.units !== "number" || typeof line.rate !== "number"))
+    return [["Upah dasar gudang", total]];
+  const result = warehousePayrollBreakdown(lines, "0000-01-01", "9999-12-31");
+  const labels: Record<WarehousePayKind, string> = {
+    normal: "Upah normal", "double-full": "Upah double shift", "double-solo": "Upah per shift sendiri",
+    partial: "Upah setengah hari", unpaid: "Tidak dibayar",
+  };
+  const rows: [string, number][] = result.groups.filter(group => group.kind !== "unpaid").map(group => [`${labels[group.kind]} (${group.count} hari)`, group.total]);
+  const difference = total - rows.reduce((sum, [, amount]) => sum + amount, 0);
+  if (difference) rows.push(["Selisih rincian upah dalam arsip", difference]);
+  return rows.length ? rows : [["Upah dasar gudang", total]];
 }
