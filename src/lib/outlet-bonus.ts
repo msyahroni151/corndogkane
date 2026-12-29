@@ -1,6 +1,12 @@
 /** Sales bonus is calculated per outlet/day, before any period aggregation. */
 export function outletBonus(gross: number, dailyRate: number | null) {
-  if (gross >= 2000000) return dailyRate == null ? null : Math.max(0, 200000 - dailyRate);
+  if (gross >= 2000000) {
+    if (dailyRate == null) return null;
+    // Rp200,000 includes the outlet's daily wage; add Rp10,000 per full
+    // Rp100,000 of turnover above Rp2 million. Return only the bonus portion.
+    const totalPay = 200000 + Math.floor((gross - 2000000) / 100000) * 10000;
+    return Math.max(0, totalPay - dailyRate);
+  }
   return gross < 600000 ? 0 : (Math.floor((gross - 600000) / 100000) + 1) * 5000;
 }
 export function outletBonusRate(name: string, date: string, rate: number | null, gross: number) {
