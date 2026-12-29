@@ -34,7 +34,7 @@ export async function syncLegacyOutletBonuses(_: FormState): Promise<FormState> 
         });
         if (!row || row.bonusAmount != null) return;
         const rate = outletBonusRate(row.outlet.name, day, row.outlet.dailyRate, row.totalGross),
-          amount = outletBonus(row.totalGross, rate);
+          amount = outletBonus(row.totalGross, rate, day);
         if (amount == null)
           throw new BonusSyncError(
             "Tarif harian outlet belum diatur untuk menghitung bonus omzet Rp2 juta.",

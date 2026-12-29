@@ -316,6 +316,7 @@ function OperationFields({
       entry?.bonusDailyRate ?? loaded.dailyRate ?? null,
       total,
     ),
+    date,
   );
   const bonusShares = openingBonusShares(bonus, isOpening);
   async function save(event: React.FormEvent<HTMLFormElement>) {

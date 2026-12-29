@@ -54,7 +54,7 @@ export async function POST(request: Request) {
           );
           saved = await tx.outletOperation.update({
             where: { id: row.id },
-            data: { bonusDailyRate: rate, bonusAmount: outletBonus(saved.totalGross, rate) },
+            data: { bonusDailyRate: rate, bonusAmount: outletBonus(saved.totalGross, rate, saved.date.toISOString().slice(0, 10)) },
           });
           await syncOutletBonus(tx, saved, user.id);
         }

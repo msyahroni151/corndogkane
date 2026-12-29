@@ -114,7 +114,7 @@ export async function writeSalesImportBatch(
       hasManual: true,
       salesRevision: 1,
       bonusDailyRate: rate,
-      bonusAmount: outletBonus(gross, rate),
+      bonusAmount: outletBonus(gross, rate, row.date),
       createdById: userId,
       updatedById: userId,
     });

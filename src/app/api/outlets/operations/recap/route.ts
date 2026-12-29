@@ -104,6 +104,7 @@ export async function GET(request: Request) {
               entry.totalGross,
               entry.bonusDailyRate ??
                 outletBonusRate(entry.outlet.name, date, entry.outlet.dailyRate, entry.totalGross),
+              date,
             )
           : null),
       quantities: Object.fromEntries(

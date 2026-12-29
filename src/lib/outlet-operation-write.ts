@@ -208,7 +208,7 @@ export async function saveOutletOperation(
       existing.totalGross === totalGross &&
       existing.crewId === crewId &&
       existing.isOpening === isOpening && existing.openingCrewId === openingCrewId;
-    const bonusAmount = legacyFinancialsUnchanged ? null : outletBonus(totalGross, bonusDailyRate);
+    const bonusAmount = legacyFinancialsUnchanged ? null : outletBonus(totalGross, bonusDailyRate, str("date"));
     // A create-only import has no existing day or committed sales ledger to reconcile.
     const hasLedger = createOnly
       ? 0
@@ -332,7 +332,7 @@ export async function saveOutletOperation(
       if (!createOnly)
         saved = await tx.outletOperation.update({
           where: { id: saved.id },
-          data: { bonusDailyRate: rate, bonusAmount: outletBonus(saved.totalGross, rate) },
+          data: { bonusDailyRate: rate, bonusAmount: outletBonus(saved.totalGross, rate, saved.date.toISOString().slice(0, 10)) },
         });
       await syncOutletBonus(tx, saved, userId, createOnly ? options.initialBonusId : undefined);
     }
