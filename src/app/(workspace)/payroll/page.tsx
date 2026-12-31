@@ -3,8 +3,11 @@ import { readPayrollNotes } from "@/lib/payroll-record-notes";
 import { PayrollRecordDetail } from "@/components/payroll-record-detail";
 import Link from "next/link";
 import { PayrollHistory } from "@/components/payroll-history";
+import { PayrollIncomeSummary } from "@/components/payroll-income-summary";
 import { APP_TIME_ZONE, dateToDisplay } from "@/lib/local-date";
-import { employeeGroup, displayDate } from "@/lib/placements";
+import { loadUnpaidIncome } from "@/lib/payroll-income-summary";
+import { payrollIncomePeriod } from "@/lib/payroll-income-period";
+import { todayWib, employeeGroup, displayDate } from "@/lib/placements";
 import { requireAccess } from "@/lib/auth";
 import { getPrisma } from "@/lib/db";
 import { payrollStatuses, payrollWageRows, type PayLine } from "@/lib/payroll";
@@ -18,10 +21,12 @@ function WarehouseAllowanceRows({ payroll }: { payroll: Payroll }) {
   const visible = rows.filter(([, amount]) => amount !== 0);
   return visible.length ? visible.map(([label, value]) => <p key={label} className="mb-1 whitespace-nowrap"><span className="block text-[10px] text-slate-500">{label}</span>{rupiah(value)}</p>) : <span>{rupiah(0)}</span>;
 }
-export default async function PayrollPage() {
+export default async function PayrollPage({ searchParams }: { searchParams: Promise<{ incomeFrom?: string | string[]; incomeTo?: string | string[] }> }) {
   await requireAccess("payroll");
+  const currentDay = todayWib();
+  const period = payrollIncomePeriod(await searchParams, currentDay);
   const db = getPrisma();
-  const [employees, rows] = await Promise.all([
+  const [employees, rows, unpaid] = await Promise.all([
     db.employee.findMany({
       where: { active: true },
       orderBy: { fullName: "asc" },
@@ -32,6 +37,7 @@ export default async function PayrollPage() {
       take: 200,
       include: { employee: { select: { fullName: true, department: true, position: true } } },
     }),
+    loadUnpaidIncome(db, period.from, period.to, currentDay),
   ]);
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: APP_TIME_ZONE,
@@ -41,6 +47,7 @@ export default async function PayrollPage() {
   }).format(new Date());
   return (
     <div className="space-y-6">
+      <PayrollIncomeSummary summary={unpaid} today={currentDay} periodError={period.error} />
       <PayrollHistory
         createAction={
           <FormDialog title="Hitung payroll" trigger="+ Buat Payroll" wide>
